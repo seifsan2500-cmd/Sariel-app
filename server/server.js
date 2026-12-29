@@ -202,9 +202,11 @@ app.post("/api/servers/:id/startup", requireAuth, async (req, res) => {
     return res.status(400).json({ error: "متغيرات البيئة غير صالحة أو تجاوزت الحد" });
   }
   const memory = String(req.body?.memory || current.memory || MEMORY_LIMIT).trim();
+  const memoryMatch = memory.match(/^([0-9]+)(m|g)$/i);
+  const memoryMb = memoryMatch ? Number(memoryMatch[1]) * (memoryMatch[2].toLowerCase() === "g" ? 1024 : 1) : 0;
   const cpus = Number(req.body?.cpus ?? current.cpus ?? CPU_LIMIT);
-  if (!/^[1-9][0-9]{0,3}(m|g)$/i.test(memory) || !Number.isFinite(cpus) || cpus < 0.1 || cpus > 8) {
-    return res.status(400).json({ error: "حدود RAM أو CPU غير صالحة" });
+  if (!memoryMatch || memoryMb < 64 || memoryMb > 65536 || !Number.isFinite(cpus) || cpus < 0.1 || cpus > 8) {
+    return res.status(400).json({ error: "حدود RAM أو CPU غير صالحة (RAM بين 64MB و64GB، وCPU بين 0.1 و8)" });
   }
   const updated = { ...current, runtime, version, image, command, env: Object.fromEntries(entries.map(([k,v]) => [k, String(v)])), memory, cpus: String(cpus) };
   try {
