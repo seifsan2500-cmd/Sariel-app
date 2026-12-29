@@ -13,7 +13,7 @@
 <section id="dashboard" class="hidden">
 <div class="top"><div><h2>خوادمي</h2><div class="muted">كل بطاقة تمثل بيئة تشغيل مستقلة</div></div><button onclick="showCreate()">+ إنشاء خادم</button></div>
 <div id="servers" class="grid"></div>
-<div id="create" class="card hidden"><h2>إنشاء خادم</h2><div class="grid"><label>اسم الخادم<input id="newName" placeholder="My Bot"></label><label>لغة التشغيل<select id="runtime" onchange="fillVersions('runtime','version')"><option value="node">Node.js</option><option value="python">Python</option><option value="bun">Bun</option></select></label><label>الإصدار<select id="version"></select></label></div><label>أمر التشغيل<input id="command" value="node index.js"></label><div class="actions"><button onclick="createServer()">إنشاء</button><button class="alt" onclick="hideCreate()">إلغاء</button></div></div>
+<div id="create" class="card hidden"><h2>إنشاء خادم</h2><div class="grid"><label>اسم الخادم<input id="newName" placeholder="My Bot"></label><label>لغة التشغيل<select id="runtime" onchange="setCreateRuntime()"><option value="node">Node.js</option><option value="python">Python</option><option value="bun">Bun</option></select></label><label>الإصدار<select id="version"></select></label></div><label>أمر التشغيل<input id="command" value="node index.js"></label><div class="actions"><button onclick="createServer()">إنشاء</button><button class="alt" onclick="hideCreate()">إلغاء</button></div></div>
 <div id="detail" class="card hidden"><div class="top"><div><h2 id="detailName">الخادم</h2><div id="detailMeta" class="muted"></div></div><button class="alt" onclick="closeDetail()">رجوع</button></div>
 <div class="actions"><button onclick="control('start')">تشغيل</button><button class="alt" onclick="control('restart')">إعادة تشغيل</button><button class="stop" onclick="control('stop')">إيقاف</button><button class="alt" onclick="toggleStartup()">إعدادات التشغيل</button><button class="alt" onclick="toggleFiles()">مدير الملفات</button><button class="stop" onclick="removeServer()">حذف الخادم</button></div>
 <div id="startupPanel" class="card hidden" style="margin-top:16px">
@@ -56,6 +56,10 @@ function fillVersions(runtimeId,versionId,selectedVersion){
   const box=$(versionId);if(!box)return;const values=runtimeVersions[$(runtimeId).value]||[];
   box.innerHTML='';values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;box.append(o)});
   if(selectedVersion&&values.includes(String(selectedVersion)))box.value=String(selectedVersion);
+}
+function setCreateRuntime(){
+  fillVersions('runtime','version');
+  $('command').value={node:'node index.js',python:'python main.py',bun:'bun run index.ts'}[$('runtime').value]||'';
 }
 async function api(url,opts={}){const r=await fetch(url,{credentials:'same-origin',...opts});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||'حدث خطأ في الطلب');return d}
 function say(t){$('message').textContent=t}
