@@ -8,8 +8,8 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ${EDWIN_HOST_DATA_DIR:?Set EDWIN_HOST_DATA_DIR to an absolute host path}:/var/lib/edwin
+      - ${EDWIN_HOST_DATA_DIR:-/opt/edwin-data}:/var/lib/edwin
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       EDWIN_DATA_DIR: /var/lib/edwin
-      EDWIN_HOST_SERVERS_DIR: ${EDWIN_HOST_DATA_DIR}/servers
+      EDWIN_HOST_SERVERS_DIR: ${EDWIN_HOST_DATA_DIR:-/opt/edwin-data}/servers
