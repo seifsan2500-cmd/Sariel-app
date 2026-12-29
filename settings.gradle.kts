@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Edwin"
+rootProject.name = "LEX-HOST"
 include(":app")
