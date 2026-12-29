@@ -98,7 +98,13 @@ async function loadFiles(folder=currentFolder){
       name.onclick=()=>item.isDir?loadFiles(item.path):openFile(item.path);
       const del=document.createElement('button');del.className='stop';del.textContent='حذف';
       del.onclick=async()=>{if(!confirm('حذف '+item.name+'؟'))return;try{await api('/api/servers/'+selected+'/files/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:item.path})});if(editingPath===item.path){editingPath='';$('fileEditor').value='';$('editingFile').textContent='اختر ملفاً نصياً'}await loadFiles()}catch(e){say(e.message)}};
-      row.append(name,del);box.append(row);
+      row.append(name);
+      if(!item.isDir){
+        const dl=document.createElement('button');dl.className='alt';dl.textContent='تنزيل';
+        dl.onclick=()=>{window.location.href='/api/servers/'+selected+'/files/download?path='+encodeURIComponent(item.path)};
+        row.append(dl);
+      }
+      row.append(del);box.append(row);
     });
   }catch(e){say(e.message)}
 }
