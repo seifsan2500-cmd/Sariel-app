@@ -25,10 +25,14 @@ const MEMORY_LIMIT = process.env.EDWIN_CONTAINER_MEMORY || "512m";
 const CPU_LIMIT = String(Math.max(0.1, Number(process.env.EDWIN_CONTAINER_CPUS || 1)));
 const loginAttempts = new Map();
 const runtimes = {
-  node: { image: "node:22-alpine", command: "node index.js" },
-  python: { image: "python:3.12-alpine", command: "python main.py" },
-  bun: { image: "oven/bun:1-alpine", command: "bun run index.ts" }
+  node: { defaultVersion: "22", versions: { "20": "node:20-alpine", "22": "node:22-alpine", "24": "node:24-alpine" }, command: "node index.js" },
+  python: { defaultVersion: "3.12", versions: { "3.11": "python:3.11-alpine", "3.12": "python:3.12-alpine", "3.13": "python:3.13-alpine" }, command: "python main.py" },
+  bun: { defaultVersion: "1", versions: { "1": "oven/bun:1-alpine" }, command: "bun run index.ts" }
 };
+function runtimeImage(runtime, version) {
+  const spec = runtimes[runtime];
+  return spec && spec.versions[String(version)] ? spec.versions[String(version)] : null;
+}
 
 if (!ADMIN_PASSWORD || ADMIN_PASSWORD.length < 12) {
   console.error("EDWIN_ADMIN_PASSWORD is required and must be at least 12 characters.");
@@ -157,12 +161,14 @@ app.post("/api/servers", requireAuth, async (req, res) => {
   if (rows.length >= MAX_SERVERS) return res.status(429).json({ error: "وصلت إلى الحد الأقصى للخوادم المحدد في إعدادات Edwin" });
   const name = String(req.body?.name || "").trim().slice(0, 48);
   const runtime = String(req.body?.runtime || "node");
+  const version = String(req.body?.version || runtimes[runtime]?.defaultVersion || "");
   const command = String(req.body?.command || runtimes[runtime]?.command || "").trim().slice(0, 500);
   if (!name) return res.status(400).json({ error: "اكتب اسم الخادم" });
-  if (!runtimes[runtime]) return res.status(400).json({ error: "لغة التشغيل غير مدعومة" });
+  const image = runtimeImage(runtime, version);
+  if (!image) return res.status(400).json({ error: "لغة التشغيل أو إصدارها غير مدعوم" });
   if (!command || /[\u0000-\u0008]/.test(command)) return res.status(400).json({ error: "أمر التشغيل غير صالح" });
   const id = crypto.randomBytes(6).toString("hex");
-  const row = { id, name, runtime, image: runtimes[runtime].image, command, env: {}, memory: MEMORY_LIMIT, cpus: CPU_LIMIT, createdAt: new Date().toISOString() };
+  const row = { id, name, runtime, version, image, command, env: {}, memory: MEMORY_LIMIT, cpus: CPU_LIMIT, createdAt: new Date().toISOString() };
   fs.mkdirSync(serverDir(id), { recursive: true });
   rows.push(row);
   writeDb(rows);
@@ -172,10 +178,12 @@ app.post("/api/servers/:id/startup", requireAuth, async (req, res) => {
   const current = getServer(req.params.id);
   if (!current) return res.status(404).json({ error: "الخادم غير موجود" });
   const runtime = String(req.body?.runtime || current.runtime);
+  const version = String(req.body?.version || current.version || runtimes[runtime]?.defaultVersion || "");
   const command = String(req.body?.command || "").trim().slice(0, 500);
   const rawEnv = req.body?.env && typeof req.body.env === "object" && !Array.isArray(req.body.env) ? req.body.env : {};
   const entries = Object.entries(rawEnv);
-  if (!runtimes[runtime]) return res.status(400).json({ error: "لغة التشغيل غير مدعومة" });
+  const image = runtimeImage(runtime, version);
+  if (!image) return res.status(400).json({ error: "لغة التشغيل أو إصدارها غير مدعوم" });
   if (!command || /[\\u0000-\\u0008]/.test(command)) return res.status(400).json({ error: "أمر التشغيل غير صالح" });
   if (entries.length > 64 || entries.some(([k, v]) => !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k) || String(v).length > 4096)) {
     return res.status(400).json({ error: "متغيرات البيئة غير صالحة أو تجاوزت الحد" });
@@ -185,7 +193,7 @@ app.post("/api/servers/:id/startup", requireAuth, async (req, res) => {
   if (!/^[1-9][0-9]{0,3}(m|g)$/i.test(memory) || !Number.isFinite(cpus) || cpus < 0.1 || cpus > 8) {
     return res.status(400).json({ error: "حدود RAM أو CPU غير صالحة" });
   }
-  const updated = { ...current, runtime, image: runtimes[runtime].image, command, env: Object.fromEntries(entries.map(([k,v]) => [k, String(v)])), memory, cpus: String(cpus) };
+  const updated = { ...current, runtime, version, image, command, env: Object.fromEntries(entries.map(([k,v]) => [k, String(v)])), memory, cpus: String(cpus) };
   try {
     if (await containerExists(current.id)) await docker(["rm", "-f", containerName(current.id)]);
     writeDb(readDb().map(s => s.id === current.id ? updated : s));
