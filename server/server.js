@@ -99,10 +99,19 @@ async function containerRunning(id) {
     return stdout.trim() === "true";
   } catch { return false; }
 }
+async function formatUptime(startedAt) {
+  const start = Date.parse(startedAt);
+  if (!Number.isFinite(start)) return "—";
+  let seconds = Math.max(0, Math.floor((Date.now() - start) / 1000));
+  const days = Math.floor(seconds / 86400); seconds %= 86400;
+  const hours = Math.floor(seconds / 3600); seconds %= 3600;
+  const minutes = Math.floor(seconds / 60); seconds %= 60;
+  return (days ? days + "d " : "") + hours + "h " + minutes + "m " + seconds + "s";
+}
 async function snapshot(s) {
   const running = await containerRunning(s.id);
   let status = running ? "running" : "stopped";
-  let logs = "";
+  let uptime = "—";
   let stats = { memory: "—", cpu: "—" };
   try {
     const { stdout } = await docker(["inspect", "-f", "{{.State.Status}}", containerName(s.id)], 15000);
@@ -114,8 +123,12 @@ async function snapshot(s) {
       const parts = stdout.trim().split("|");
       stats = { memory: parts[0] || "—", cpu: parts[1] || "—" };
     } catch {}
+    try {
+      const { stdout } = await docker(["inspect", "-f", "{{.State.StartedAt}}", containerName(s.id)], 15000);
+      uptime = formatUptime(stdout.trim());
+    } catch {}
   }
-  return { ...s, status, running, stats };
+  return { ...s, status, running, uptime, stats };
 }
 function requireAuth(req, res, next) {
   if (req.session && req.session.edwin === true) return next();
