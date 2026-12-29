@@ -1,0 +1,24 @@
+name: Check Edwin API
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - ".github/workflows/edwin-server-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install API dependencies
+        working-directory: server
+        run: npm install --ignore-scripts
+      - name: Check API syntax
+        working-directory: server
+        run: npm run check
