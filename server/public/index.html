@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18"><title>Edwin Hosting</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#111a2b;--line:#25334b;--text:#eef4ff;--muted:#91a2bd;--cyan:#54d6e8;--green:#31d49a;--red:#ff647c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#142b43 0,transparent 38%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}main{max-width:1050px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{font-size:25px;font-weight:900;letter-spacing:.4px}.muted,.hint{color:var(--muted);font-size:13px}.card{background:linear-gradient(145deg,#152139,#101827);border:1px solid var(--line);border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 12px 35px #0003}.login{max-width:430px;margin:13vh auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:12px}.server{cursor:pointer;transition:.18s}.server:hover{border-color:#54d6e8;transform:translateY(-2px)}input,select{width:100%;padding:12px;margin:7px 0 12px;border:1px solid var(--line);border-radius:11px;background:#0b1220;color:var(--text)}button{border:0;border-radius:11px;padding:10px 15px;background:var(--cyan);color:#07111a;font-weight:800;cursor:pointer;margin:3px}button.alt{background:#26354d;color:var(--text)}button.stop{background:var(--red);color:#fff}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;gap:7px;flex-wrap:wrap}.pill{font-size:12px;border-radius:99px;padding:4px 9px;background:#203047;color:#b9c9e2}.on{color:var(--green)}.off{color:var(--red)}pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow:auto;background:#070b13;border:1px solid var(--line);padding:13px;border-radius:12px;min-height:180px;max-height:360px;font:12px ui-monospace,monospace}.hidden{display:none!important}h2{font-size:19px;margin:5px 0 14px}.field{margin-top:12px}.notice{padding:12px;border-radius:12px;background:#1c2b42;color:#c7d8ef;font-size:13px}
+</style></head>
+<body><main>
+<header class="top"><div><div class="brand">EDWIN <span style="color:var(--cyan)">HOSTING</span></div><div class="muted">منصة تشغيل وإدارة البوتات</div></div><button id="logout" class="alt hidden" onclick="logout()">خروج</button></header>
+<section id="login" class="card login"><h2>دخول المالك</h2><p class="muted">لا تحتاج إلى حساب استضافة خارجي.</p><input id="password" type="password" placeholder="كلمة مرور Edwin"><button onclick="login()">دخول</button><div id="loginError" class="hint"></div></section>
+<section id="dashboard" class="hidden">
+<div class="top"><div><h2>خوادمي</h2><div class="muted">كل بطاقة تمثل بيئة تشغيل مستقلة</div></div><button onclick="showCreate()">+ إنشاء خادم</button></div>
+<div id="servers" class="grid"></div>
+<div id="create" class="card hidden"><h2>إنشاء خادم</h2><div class="grid"><label>اسم الخادم<input id="newName" placeholder="My Bot"></label><label>لغة التشغيل<select id="runtime"><option value="node">Node.js 22</option><option value="python">Python 3.12</option><option value="bun">Bun</option></select></label></div><label>أمر التشغيل<input id="command" value="node index.js"></label><div class="actions"><button onclick="createServer()">إنشاء</button><button class="alt" onclick="hideCreate()">إلغاء</button></div></div>
+<div id="detail" class="card hidden"><div class="top"><div><h2 id="detailName">الخادم</h2><div id="detailMeta" class="muted"></div></div><button class="alt" onclick="closeDetail()">رجوع</button></div>
+<div class="actions"><button onclick="control('start')">تشغيل</button><button class="alt" onclick="control('restart')">إعادة تشغيل</button><button class="stop" onclick="control('stop')">إيقاف</button><button class="stop" onclick="removeServer()">حذف الخادم</button></div>
+<div class="grid"><div><label class="field">رفع ملفات البوت (ZIP)<input id="zip" type="file" accept=".zip,application/zip"></label><button onclick="uploadZip()">رفع واستخراج</button></div><div class="notice">الحد الافتراضي لكل حاوية: 512MB RAM و1 CPU. يمكن تعديل الحدود من إعدادات الخادم.</div></div>
+<h2 style="margin-top:20px">Console / السجلات</h2><pre id="logs">بانتظار السجلات...</pre><button class="alt" onclick="refreshLogs()">تحديث السجلات</button></section>
+<div id="message" class="hint" role="status"></div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);let selected=null,timer=null;
+async function api(url,opts={}){const r=await fetch(url,{credentials:'same-origin',...opts});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||'حدث خطأ في الطلب');return d}
+function say(t){$('message').textContent=t}
+async function login(){try{await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('password').value})});$('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');$('loginError').textContent='';await loadServers()}catch(e){$('loginError').textContent=e.message}}
+async function logout(){await api('/api/logout',{method:'POST'});location.reload()}
+async function loadServers(){try{const d=await api('/api/servers');$('servers').innerHTML='';d.servers.forEach(s=>{const el=document.createElement('article');el.className='card server';const title=document.createElement('b');title.textContent=s.name;const status=document.createElement('div');status.className='pill '+(s.running?'on':'off');status.textContent=s.running?'يعمل':'متوقف';const meta=document.createElement('p');meta.className='muted';meta.textContent=s.runtime+' · RAM '+s.stats.memory+' · CPU '+s.stats.cpu;el.append(title,status,meta);el.onclick=()=>openServer(s);$('servers').append(el)});if(!d.servers.length)$('servers').innerHTML='<div class="notice">لا توجد خوادم بعد. اضغط إنشاء خادم للبدء.</div>'}catch(e){say(e.message)}}
+function showCreate(){$('create').classList.remove('hidden')}
+function hideCreate(){$('create').classList.add('hidden')}
+async function createServer(){try{const d=await api('/api/servers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('newName').value,runtime:$('runtime').value,command:$('command').value})});hideCreate();await loadServers();openServer(d.server);say('تم إنشاء الخادم')}catch(e){say(e.message)}}
+function openServer(s){selected=s.id;$('detail').classList.remove('hidden');$('detailName').textContent=s.name;$('detailMeta').textContent=s.runtime+' · '+s.status;refreshLogs();clearInterval(timer);timer=setInterval(async()=>{await refreshLogs();await loadServers()},5000)}
+function closeDetail(){selected=null;clearInterval(timer);$('detail').classList.add('hidden')}
+async function control(action){if(!selected)return;try{await api('/api/servers/'+selected+'/'+action,{method:'POST'});say('تم إرسال أمر '+action);await loadServers();await refreshLogs()}catch(e){say(e.message)}}
+async function removeServer(){if(!selected||!confirm('حذف الخادم وملفاته نهائياً؟'))return;try{await api('/api/servers/'+selected,{method:'DELETE'});closeDetail();await loadServers();say('تم الحذف')}catch(e){say(e.message)}}
+async function uploadZip(){const f=$('zip').files[0];if(!selected||!f)return say('اختر ملف ZIP');const fd=new FormData();fd.append('file',f);try{await api('/api/servers/'+selected+'/upload',{method:'POST',body:fd});say('تم رفع الملفات واستخراجها');$('zip').value=''}catch(e){say(e.message)}}
+async function refreshLogs(){if(!selected)return;try{$('logs').textContent=(await api('/api/servers/'+selected+'/logs')).logs||'لا توجد سجلات';$('logs').scrollTop=$('logs').scrollHeight}catch(e){$('logs').textContent=e.message}}
+api('/api/health').catch(()=>{});
+</script></body></html>
