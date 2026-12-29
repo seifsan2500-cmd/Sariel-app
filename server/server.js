@@ -54,7 +54,7 @@ app.use(cookieSession({
   keys: [SESSION_SECRET],
   httpOnly: true,
   sameSite: "strict",
-  secure: process.env.NODE_ENV === "production",
+  secure: process.env.EDWIN_COOKIE_SECURE === "true",
   maxAge: 7 * 24 * 60 * 60 * 1000
 }));
 
