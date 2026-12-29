@@ -15,7 +15,20 @@
 <div id="servers" class="grid"></div>
 <div id="create" class="card hidden"><h2>إنشاء خادم</h2><div class="grid"><label>اسم الخادم<input id="newName" placeholder="My Bot"></label><label>لغة التشغيل<select id="runtime"><option value="node">Node.js 22</option><option value="python">Python 3.12</option><option value="bun">Bun</option></select></label></div><label>أمر التشغيل<input id="command" value="node index.js"></label><div class="actions"><button onclick="createServer()">إنشاء</button><button class="alt" onclick="hideCreate()">إلغاء</button></div></div>
 <div id="detail" class="card hidden"><div class="top"><div><h2 id="detailName">الخادم</h2><div id="detailMeta" class="muted"></div></div><button class="alt" onclick="closeDetail()">رجوع</button></div>
-<div class="actions"><button onclick="control('start')">تشغيل</button><button class="alt" onclick="control('restart')">إعادة تشغيل</button><button class="stop" onclick="control('stop')">إيقاف</button><button class="stop" onclick="removeServer()">حذف الخادم</button></div>
+<div class="actions"><button onclick="control('start')">تشغيل</button><button class="alt" onclick="control('restart')">إعادة تشغيل</button><button class="stop" onclick="control('stop')">إيقاف</button><button class="alt" onclick="toggleStartup()">إعدادات التشغيل</button><button class="alt" onclick="toggleFiles()">مدير الملفات</button><button class="stop" onclick="removeServer()">حذف الخادم</button></div>
+<div id="startupPanel" class="card hidden" style="margin-top:16px">
+  <h2>إعدادات التشغيل والموارد</h2>
+  <div class="grid">
+    <label>لغة التشغيل<select id="startupRuntime"><option value="node">Node.js 22</option><option value="python">Python 3.12</option><option value="bun">Bun</option></select></label>
+    <label>أمر التشغيل<input id="startupCommand" placeholder="node index.js"></label>
+    <label>حد الذاكرة RAM<input id="startupMemory" value="512m" placeholder="512m"></label>
+    <label>عدد أنوية CPU<input id="startupCpus" type="number" min="0.1" max="8" step="0.1" value="1"></label>
+  </div>
+  <label>متغيرات البيئة (كل سطر KEY=VALUE)</label>
+  <textarea id="startupEnv" spellcheck="false" style="width:100%;min-height:120px;padding:12px;border-radius:11px;border:1px solid var(--line);background:#0b1220;color:var(--text);direction:ltr;text-align:left;font:13px ui-monospace,monospace"></textarea>
+  <div class="hint">عند حفظ إعدادات التشغيل ستُعاد تهيئة الحاوية لتطبيق الإعدادات الجديدة. لا تضع كلمات مرور حساسة في مستودع GitHub.</div>
+  <button onclick="saveStartup()">حفظ إعدادات التشغيل</button>
+</div>
 <div class="grid"><div><label class="field">رفع ملفات البوت (ZIP)<input id="zip" type="file" accept=".zip,application/zip"></label><button onclick="uploadZip()">رفع واستخراج</button></div><div class="notice">الحد الافتراضي لكل حاوية: 512MB RAM و1 CPU. يمكن تعديل الحدود من إعدادات الخادم.</div></div>
 <h2 style="margin-top:20px">Console / السجلات</h2><pre id="logs">بانتظار السجلات...</pre><button class="alt" onclick="refreshLogs()">تحديث السجلات</button>
 <div class="card hidden" id="fileManager" style="margin-top:18px">
@@ -46,8 +59,20 @@ async function loadServers(){try{const d=await api('/api/servers');$('servers').
 function showCreate(){$('create').classList.remove('hidden')}
 function hideCreate(){$('create').classList.add('hidden')}
 async function createServer(){try{const d=await api('/api/servers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('newName').value,runtime:$('runtime').value,command:$('command').value})});hideCreate();await loadServers();openServer(d.server);say('تم إنشاء الخادم')}catch(e){say(e.message)}}
-function openServer(s){selected=s.id;currentFolder='';editingPath='';$('fileEditor').value='';$('editingFile').textContent='اختر ملفاً نصياً لتعديله';$('detail').classList.remove('hidden');$('detailName').textContent=s.name;$('detailMeta').textContent=s.runtime+' · '+s.status;refreshLogs();loadFiles('');clearInterval(timer);timer=setInterval(async()=>{await refreshLogs();await loadServers()},5000)}
-function closeDetail(){selected=null;clearInterval(timer);$('detail').classList.add('hidden');$('fileManager').classList.add('hidden')}
+function openServer(s){selected=s.id;currentFolder='';editingPath='';$('fileEditor').value='';$('editingFile').textContent='اختر ملفاً نصياً لتعديله';$('detail').classList.remove('hidden');$('detailName').textContent=s.name;$('detailMeta').textContent=s.runtime+' · '+s.status+' · RAM '+(s.stats?.memory||'—')+' · CPU '+(s.stats?.cpu||'—');$('startupRuntime').value=s.runtime||'node';$('startupCommand').value=s.command||'node index.js';$('startupMemory').value=s.memory||'512m';$('startupCpus').value=s.cpus||'1';$('startupEnv').value=Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\\n');refreshLogs();clearInterval(timer);timer=setInterval(async()=>{await refreshLogs();await loadServers()},5000)}
+function toggleStartup(){$('startupPanel').classList.toggle('hidden')}
+function toggleFiles(){$('fileManager').classList.toggle('hidden');if(!$('fileManager').classList.contains('hidden'))loadFiles(currentFolder)}
+async function saveStartup(){
+  const env={};
+  for(const line of $('startupEnv').value.split(/\\r?\\n/)){if(!line.trim())continue;const i=line.indexOf('=');if(i<1)return say('صيغة متغير البيئة غير صحيحة: '+line);env[line.slice(0,i).trim()]=line.slice(i+1)}
+  try{
+    const d=await api('/api/servers/'+selected+'/startup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({runtime:$('startupRuntime').value,command:$('startupCommand').value,memory:$('startupMemory').value,cpus:$('startupCpus').value,env})});
+    $('detailMeta').textContent=d.server.runtime+' · '+d.server.status+' · تم حفظ الإعدادات';
+    say('تم حفظ إعدادات التشغيل. اضغط تشغيل لتطبيقها.');
+    await loadServers();
+  }catch(e){say(e.message)}
+}
+function closeDetail(){selected=null;clearInterval(timer);$('detail').classList.add('hidden');$('fileManager').classList.add('hidden');$('startupPanel').classList.add('hidden')}
 async function control(action){if(!selected)return;try{await api('/api/servers/'+selected+'/'+action,{method:'POST'});say('تم إرسال أمر '+action);await loadServers();await refreshLogs()}catch(e){say(e.message)}}
 async function removeServer(){if(!selected||!confirm('حذف الخادم وملفاته نهائياً؟'))return;try{await api('/api/servers/'+selected,{method:'DELETE'});closeDetail();await loadServers();say('تم الحذف')}catch(e){say(e.message)}}
 async function uploadZip(){const f=$('zip').files[0];if(!selected||!f)return say('اختر ملف ZIP');const fd=new FormData();fd.append('file',f);try{await api('/api/servers/'+selected+'/upload',{method:'POST',body:fd});say('تم رفع الملفات واستخراجها');$('zip').value=''}catch(e){say(e.message)}}
