@@ -6,10 +6,17 @@ services:
     env_file:
       - ./server/.env
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ${EDWIN_HOST_DATA_DIR:-/opt/edwin-data}:/var/lib/edwin
       - /var/run/docker.sock:/var/run/docker.sock
+    init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     environment:
       EDWIN_DATA_DIR: /var/lib/edwin
       EDWIN_HOST_SERVERS_DIR: ${EDWIN_HOST_DATA_DIR:-/opt/edwin-data}/servers
