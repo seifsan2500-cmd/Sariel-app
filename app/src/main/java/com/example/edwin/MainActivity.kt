@@ -66,6 +66,15 @@ class MainActivity : AppCompatActivity() {
         sp.edit().putString(keyServerUrl, url.trim()).apply()
     }
 
+    private fun normalizeHostUrl(input: String): String {
+        var url = input.trim()
+        if (url.isEmpty()) return ""
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            url = "https://$url"
+        }
+        return url.trimEnd('/')
+    }
+
     private fun startEntryFlow() {
         val saved = getSavedUrl()
         if (saved.isNotEmpty()) {
@@ -83,14 +92,14 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#0B0F19"))
         }
 
-        val title = TextView(this).apply {
+        val titleView = TextView(this).apply {
             text = "إعداد سيرفر Edwin"
             textSize = 22f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
-        val hint = TextView(this).apply {
+        val hintView = TextView(this).apply {
             text = "ضع رابط السيرفر بعد ضبط المتغيرات وتشغيله في الاستضافة (مثال: https://your-bot.example.com)"
             textSize = 13f
             setTextColor(Color.parseColor("#94A3B8"))
@@ -98,7 +107,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 16, 0, 28)
         }
 
-        val input = EditText(this).apply {
+        val urlInput = EditText(this).apply {
             setText(prefill)
             hint = "https://..."
             setTextColor(Color.WHITE)
@@ -110,16 +119,13 @@ class MainActivity : AppCompatActivity() {
         val saveBtn = Button(this).apply {
             text = "حفظ وتشغيل"
             setOnClickListener {
-                var raw = input.text.toString().trim()
-                if (raw.isEmpty()) {
-                    input.error = "أدخل رابط السيرفر"
+                val normalized = normalizeHostUrl(urlInput.text.toString())
+                if (normalized.isEmpty()) {
+                    urlInput.error = "أدخل رابط السيرفر"
                     return@setOnClickListener
                 }
-                if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
-                    raw = "https://$raw"
-                }
-                saveUrl(raw)
-                openWebView(raw)
+                saveUrl(normalized)
+                openWebView(normalized)
             }
         }
 
@@ -128,22 +134,28 @@ class MainActivity : AppCompatActivity() {
             visibility = if (prefill.isNotEmpty()) View.VISIBLE else View.GONE
             setOnClickListener {
                 saveUrl("")
-                input.setText("")
+                urlInput.setText("")
+                visibility = View.GONE
             }
         }
 
-        root.addView(title)
-        root.addView(hint)
-        root.addView(input)
-        val lp = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 28 }
-        root.addView(saveBtn, lp)
-        root.addView(clearBtn, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 14 })
+        root.addView(titleView)
+        root.addView(hintView)
+        root.addView(urlInput)
+        root.addView(
+            saveBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = 28 }
+        )
+        root.addView(
+            clearBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = 14 }
+        )
 
         setContentView(root)
     }
