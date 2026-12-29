@@ -184,7 +184,7 @@ app.post("/api/servers/:id/startup", requireAuth, async (req, res) => {
   const entries = Object.entries(rawEnv);
   const image = runtimeImage(runtime, version);
   if (!image) return res.status(400).json({ error: "لغة التشغيل أو إصدارها غير مدعوم" });
-  if (!command || /[\\u0000-\\u0008]/.test(command)) return res.status(400).json({ error: "أمر التشغيل غير صالح" });
+  if (!command || /[\u0000-\u0008]/.test(command)) return res.status(400).json({ error: "أمر التشغيل غير صالح" });
   if (entries.length > 64 || entries.some(([k, v]) => !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k) || String(v).length > 4096)) {
     return res.status(400).json({ error: "متغيرات البيئة غير صالحة أو تجاوزت الحد" });
   }
