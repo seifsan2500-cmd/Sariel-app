@@ -23,7 +23,7 @@ Edwin is a single-owner hosting manager. The Android app talks to this API; the 
 ## Use
 
 - Sign in with the single owner password; no third-party hosting account is used.
-- Create a server and select Node.js, Python, or Bun.
+- Create a server and select Node.js (20/22/24), Python (3.11/3.12/3.13), or Bun (1).
 - Upload a ZIP archive containing the project files.
 - Set the startup command (for example `node index.js`) and start the server.
 - Use the console to inspect logs and stop/restart the workload.
@@ -36,4 +36,4 @@ The API controls the Docker daemon, which is effectively host-level authority. D
 
 ## Capacity and free hosting
 
-The server count is configurable, not infinite. Every workload consumes real CPU, RAM, disk, and network capacity. This project does not bypass a hosting provider's quotas or restrictions. A normal shared/free web host generally cannot run this Docker manager; use a Docker-enabled Linux host you control. The API port is bound to `127.0.0.1:8080` by default; expose it through an HTTPS reverse proxy rather than publishing the raw API port directly.
+Set `EDWIN_MAX_SERVERS=0` to remove the software server-count cap; set a positive number to enforce a cap. This does not make capacity infinite: every running workload consumes real CPU, RAM, disk, and network capacity. This project does not bypass a hosting provider's quotas or restrictions. A normal shared/free web host generally cannot run this Docker manager; use a Docker-enabled Linux host you control. The API port is bound to `127.0.0.1:8080` by default; expose it through an HTTPS reverse proxy rather than publishing the raw API port directly.
