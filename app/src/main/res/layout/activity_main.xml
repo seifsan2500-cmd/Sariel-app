@@ -3,29 +3,40 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#0B0F19">
+    android:background="#080B14">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="8dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
         android:background="#111827">
 
-        <Button
-            android:id="@+id/btnChangeUrl"
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="تغيير الرابط"
+            android:text="LEX HOST"
+            android:textColor="#A78BFA"
+            android:textStyle="bold"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/btnChangeUrl"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="الرابط"
             android:textSize="12sp" />
 
         <Button
             android:id="@+id/btnPort"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:text="المنفذ"
             android:textSize="12sp" />
     </LinearLayout>
@@ -35,5 +46,4 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
-
 </LinearLayout>
