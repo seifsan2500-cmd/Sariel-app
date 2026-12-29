@@ -30,7 +30,19 @@
   <button onclick="saveStartup()">حفظ إعدادات التشغيل</button>
 </div>
 <div class="grid"><div><label class="field">رفع ملفات البوت (ZIP)<input id="zip" type="file" accept=".zip,application/zip"></label><button onclick="uploadZip()">رفع واستخراج</button></div><div class="notice">الحد الافتراضي لكل حاوية: 512MB RAM و1 CPU. يمكن تعديل الحدود من إعدادات الخادم.</div></div>
-<h2 style="margin-top:20px">Console / السجلات</h2><pre id="logs">بانتظار السجلات...</pre><button class="alt" onclick="refreshLogs()">تحديث السجلات</button>
+<h2 style="margin-top:20px">Console / السجلات</h2><pre id="logs">بانتظار السجلات...</pre>
+<button class="alt" onclick="refreshLogs()">تحديث السجلات</button>
+<div class="card" style="margin-top:16px">
+  <h2>لوحة البوت والإضافات</h2>
+  <label>رابط Dashboard الخاص بالبوت (اختياري)</label>
+  <div class="actions"><input id="botDashboardUrl" type="url" placeholder="https://your-bot-dashboard.example" style="flex:1;min-width:220px"><button onclick="saveBotDashboard()">حفظ الرابط</button><button class="alt" onclick="openBotDashboard()">فتح اللوحة</button></div>
+  <div class="hint">أدخل رابط لوحة البوت التي يشغّلها مشروعك. يجب أن تكون متاحة عبر HTTP/HTTPS؛ لا يتم كشف منافذ الحاوية تلقائياً.</div>
+  <div class="divider"></div>
+  <h3>الإضافات Plugins</h3>
+  <div class="actions"><input id="pluginZip" type="file" accept=".zip,application/zip" style="flex:1"><button onclick="installPlugin()">تثبيت إضافة ZIP</button><button class="alt" onclick="loadPlugins()">تحديث</button></div>
+  <div id="pluginList" class="notice">اختر خادماً لعرض إضافاته.</div>
+  <div class="hint">يتم تثبيت ملفات الإضافة داخل مجلد plugins الخاص بالخادم فقط. لا يتم تشغيل كود ZIP تلقائياً؛ راجع ملفات الإضافة قبل استخدامها.</div>
+</div>
 <div class="card hidden" id="fileManager" style="margin-top:18px">
   <div class="top"><div><h2>مدير الملفات</h2><div class="muted">رفع الملفات وتصفحها وتعديل الملفات النصية</div></div><button class="alt" onclick="loadFiles()">تحديث</button></div>
   <div class="grid">
@@ -69,7 +81,7 @@ async function loadServers(){try{const d=await api('/api/servers');$('servers').
 function showCreate(){$('create').classList.remove('hidden')}
 function hideCreate(){$('create').classList.add('hidden')}
 async function createServer(){try{const d=await api('/api/servers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('newName').value,runtime:$('runtime').value,version:$('version').value,command:$('command').value})});hideCreate();await loadServers();openServer(d.server);say('تم إنشاء الخادم')}catch(e){say(e.message)}}
-function openServer(s){selected=s.id;currentFolder='';editingPath='';$('fileEditor').value='';$('editingFile').textContent='اختر ملفاً نصياً لتعديله';$('detail').classList.remove('hidden');$('detailName').textContent=s.name;$('detailMeta').textContent=s.runtime+' '+(s.version||'')+' · '+s.status+' · RAM '+(s.stats?.memory||'—')+' · CPU '+(s.stats?.cpu||'—')+' · Uptime '+(s.uptime||'—');$('startupRuntime').value=s.runtime||'node';fillVersions('startupRuntime','startupVersion',s.version);$('startupCommand').value=s.command||'node index.js';$('startupMemory').value=s.memory||'512m';$('startupCpus').value=s.cpus||'1';$('startupEnv').value=Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\\n');refreshLogs();clearInterval(timer);timer=setInterval(async()=>{await refreshLogs();await loadServers()},5000)}
+function openServer(s){selected=s.id;$('botDashboardUrl').value=s.dashboardUrl||'';loadPlugins();currentFolder='';editingPath='';$('fileEditor').value='';$('editingFile').textContent='اختر ملفاً نصياً لتعديله';$('detail').classList.remove('hidden');$('detailName').textContent=s.name;$('detailMeta').textContent=s.runtime+' '+(s.version||'')+' · '+s.status+' · RAM '+(s.stats?.memory||'—')+' · CPU '+(s.stats?.cpu||'—')+' · Uptime '+(s.uptime||'—');$('startupRuntime').value=s.runtime||'node';fillVersions('startupRuntime','startupVersion',s.version);$('startupCommand').value=s.command||'node index.js';$('startupMemory').value=s.memory||'512m';$('startupCpus').value=s.cpus||'1';$('startupEnv').value=Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\\n');refreshLogs();clearInterval(timer);timer=setInterval(async()=>{await refreshLogs();await loadServers()},5000)}
 function toggleStartup(){$('startupPanel').classList.toggle('hidden')}
 function toggleFiles(){$('fileManager').classList.toggle('hidden');if(!$('fileManager').classList.contains('hidden'))loadFiles(currentFolder)}
 async function saveStartup(){
@@ -87,6 +99,46 @@ async function control(action){if(!selected)return;try{await api('/api/servers/'
 async function removeServer(){if(!selected||!confirm('حذف الخادم وملفاته نهائياً؟'))return;try{await api('/api/servers/'+selected,{method:'DELETE'});closeDetail();await loadServers();say('تم الحذف')}catch(e){say(e.message)}}
 async function uploadZip(){const f=$('zip').files[0];if(!selected||!f)return say('اختر ملف ZIP');const fd=new FormData();fd.append('file',f);try{await api('/api/servers/'+selected+'/upload',{method:'POST',body:fd});say('تم رفع الملفات واستخراجها');$('zip').value=''}catch(e){say(e.message)}}
 async function refreshLogs(){if(!selected)return;try{$('logs').textContent=(await api('/api/servers/'+selected+'/logs')).logs||'لا توجد سجلات';$('logs').scrollTop=$('logs').scrollHeight}catch(e){$('logs').textContent=e.message}}
+
+
+async function saveBotDashboard(){
+  if(!selected)return say('اختر خادماً أولاً');
+  try{
+    const d=await api('/api/servers/'+selected+'/dashboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('botDashboardUrl').value.trim()})});
+    $('botDashboardUrl').value=d.dashboardUrl||'';say(d.dashboardUrl?'تم حفظ رابط لوحة البوت':'تم مسح رابط لوحة البوت');
+    await loadServers();
+  }catch(e){say(e.message)}
+}
+function openBotDashboard(){
+  const url=$('botDashboardUrl').value.trim();
+  if(!url)return say('احفظ رابط لوحة البوت أولاً');
+  try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error();window.open(parsed.href,'_blank','noopener')}catch(e){say('رابط لوحة التحكم غير صالح')}
+}
+async function loadPlugins(){
+  if(!selected)return;
+  try{
+    const d=await api('/api/servers/'+selected+'/plugins');const box=$('pluginList');box.innerHTML='';
+    if(!d.plugins.length){box.textContent='لا توجد إضافات مثبتة.';return}
+    d.plugins.forEach(p=>{
+      const row=document.createElement('div');row.className='top';row.style.padding='8px 0';
+      const info=document.createElement('div');info.style.flex='1';
+      const name=document.createElement('b');name.textContent=p.name||p.id;
+      const desc=document.createElement('div');desc.className='muted';desc.textContent=(p.version||'')+' · '+(p.enabled?'مفعلة':'معطلة')+' · '+(p.description||'');
+      info.append(name,desc);
+      const toggle=document.createElement('button');toggle.className='alt';toggle.textContent=p.enabled?'تعطيل':'تفعيل';
+      toggle.onclick=async()=>{try{await api('/api/servers/'+selected+'/plugins/'+encodeURIComponent(p.id)+'/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!p.enabled})});await loadPlugins()}catch(e){say(e.message)}};
+      const del=document.createElement('button');del.className='stop';del.textContent='حذف';
+      del.onclick=async()=>{if(!confirm('حذف الإضافة '+(p.name||p.id)+'؟'))return;try{await api('/api/servers/'+selected+'/plugins/'+encodeURIComponent(p.id),{method:'DELETE'});await loadPlugins()}catch(e){say(e.message)}};
+      row.append(info,toggle,del);box.append(row);
+    });
+  }catch(e){say(e.message)}
+}
+async function installPlugin(){
+  if(!selected)return say('اختر خادماً أولاً');
+  const file=$('pluginZip').files[0];if(!file)return say('اختر ملف ZIP للإضافة');
+  const fd=new FormData();fd.append('file',file);
+  try{const d=await api('/api/servers/'+selected+'/plugins',{method:'POST',body:fd});$('pluginZip').value='';say(d.warning||'تم تثبيت الإضافة');await loadPlugins()}catch(e){say(e.message)}
+}
 
 let currentFolder='', editingPath='';
 async function loadFiles(folder=currentFolder){
