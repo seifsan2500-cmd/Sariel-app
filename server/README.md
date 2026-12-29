@@ -1,0 +1,35 @@
+# Edwin Hosting API v2.0.0
+
+Edwin is a single-owner hosting manager. The Android app talks to this API; the API creates and controls separate Docker containers for uploaded Node.js, Python, and Bun projects.
+
+## Requirements
+
+- A Linux VPS or dedicated host with Docker Engine and Docker Compose.
+- At least 2 GB RAM recommended for the API plus workloads.
+- A domain with HTTPS in production.
+- This is not compatible with ordinary shared hosting that blocks Docker, privileged daemon access, or long-running processes.
+
+## Deploy
+
+1. Copy `.env.example` to `.env`.
+2. Set a unique `EDWIN_ADMIN_PASSWORD` (12+ characters) and `EDWIN_SESSION_SECRET` (32+ random characters).
+3. Review the resource limits and server count.
+4. From the repository root run `docker compose up -d --build`.
+5. Put the service behind an HTTPS reverse proxy before exposing it publicly.
+6. Enter the HTTPS API URL in the Edwin Android app.
+
+## Use
+
+- Sign in with the single owner password; no third-party hosting account is used.
+- Create a server and select Node.js, Python, or Bun.
+- Upload a ZIP archive containing the project files.
+- Set the startup command (for example `node index.js`) and start the server.
+- Use the console to inspect logs and stop/restart the workload.
+
+## Security
+
+The API controls the Docker daemon, which is effectively host-level authority. Do not expose it without HTTPS and a strong password. Do not share this single-owner panel with untrusted users. Containers have memory/CPU/PID limits, dropped Linux capabilities, and no-new-privileges, but Docker containers are not a substitute for a hardened multi-tenant sandbox. The default bridge network permits outbound network access for bots. No host ports are published for workloads by default.
+
+## Capacity and free hosting
+
+The server count is configurable, not infinite. Every workload consumes real CPU, RAM, disk, and network capacity. This project does not bypass a hosting provider's quotas or restrictions. A normal shared/free web host generally cannot run this Docker manager; use a Docker-enabled Linux host you control.
