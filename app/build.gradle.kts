@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.example.edwin"
+    namespace = "com.lexhost.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.edwin"
+        applicationId = "com.lexhost.app"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
     }
 
     buildTypes {
