@@ -511,6 +511,14 @@ app.delete("/api/servers/:id/plugins/:pluginId", requireAuth, (req, res) => {
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
+app.get("/api/servers/:id/dashboard/detect", requireAuth, (req, res) => {
+  const project = requireProject(req, res); if (!project) return;
+  const candidates = ["dashboard.html", "dashboard/index.html", "public/dashboard.html", "public/index.html", "web/index.html", "index.html"];
+  const found = candidates.filter(relative => {
+    try { return fs.statSync(projectPath(project.id, relative)).isFile(); } catch { return false; }
+  });
+  res.json({ found, primary: found[0] || null });
+});
 app.post("/api/servers/:id/dashboard", requireAuth, (req, res) => {
   const rows = readDb();
   const index = rows.findIndex(x => x.id === req.params.id);
