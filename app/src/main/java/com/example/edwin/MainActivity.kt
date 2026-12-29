@@ -1,15 +1,19 @@
 package com.example.edwin
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -70,9 +74,20 @@ class MainActivity : AppCompatActivity() {
         var url = input.trim()
         if (url.isEmpty()) return ""
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            url = "https://$url"
+            url = "http://$url"
         }
         return url.trimEnd('/')
+    }
+
+    private fun applyPortToUrl(baseUrl: String, port: String): String {
+        val cleanPort = port.trim().filter { it.isDigit() }
+        if (cleanPort.isEmpty()) return baseUrl
+        val normalized = normalizeHostUrl(baseUrl)
+        val uri = Uri.parse(normalized)
+        val host = uri.host ?: return normalized
+        val scheme = uri.scheme ?: "http"
+        val path = uri.encodedPath?.takeIf { it.isNotEmpty() && it != "/" } ?: ""
+        return "$scheme://$host:$cleanPort$path"
     }
 
     private fun startEntryFlow() {
@@ -100,7 +115,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val hintView = TextView(this).apply {
-            text = "ضع رابط السيرفر بعد ضبط المتغيرات وتشغيله في الاستضافة (مثال: https://your-bot.example.com)"
+            text = "أدخل رابط السيرفر أو IP مع المنفذ (مثال: http://78.154.103.54:9302)"
             textSize = 13f
             setTextColor(Color.parseColor("#94A3B8"))
             gravity = Gravity.CENTER
@@ -109,20 +124,33 @@ class MainActivity : AppCompatActivity() {
 
         val urlInput = EditText(this).apply {
             setText(prefill)
-            hint = "https://..."
+            hint = "http://host:port أو https://..."
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#64748B"))
             setBackgroundColor(Color.parseColor("#1E293B"))
             setPadding(32, 28, 32, 28)
         }
 
+        val portInput = EditText(this).apply {
+            hint = "المنفذ (اختياري، مثل 9302)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#64748B"))
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            setPadding(32, 24, 32, 24)
+        }
+
         val saveBtn = Button(this).apply {
             text = "حفظ وتشغيل"
             setOnClickListener {
-                val normalized = normalizeHostUrl(urlInput.text.toString())
+                var normalized = normalizeHostUrl(urlInput.text.toString())
                 if (normalized.isEmpty()) {
                     urlInput.error = "أدخل رابط السيرفر"
                     return@setOnClickListener
+                }
+                val portText = portInput.text.toString().trim()
+                if (portText.isNotEmpty()) {
+                    normalized = applyPortToUrl(normalized, portText)
                 }
                 saveUrl(normalized)
                 openWebView(normalized)
@@ -135,6 +163,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 saveUrl("")
                 urlInput.setText("")
+                portInput.setText("")
                 visibility = View.GONE
             }
         }
@@ -143,25 +172,64 @@ class MainActivity : AppCompatActivity() {
         root.addView(hintView)
         root.addView(urlInput)
         root.addView(
+            portInput,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = 16 }
+        )
+        root.addView(
             saveBtn,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 28 }
+            ).apply { topMargin = 24 }
         )
         root.addView(
             clearBtn,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 14 }
+            ).apply { topMargin = 12 }
         )
 
         setContentView(root)
     }
 
+    private fun showPortDialog() {
+        val currentUrl = getSavedUrl()
+        val currentPort = Uri.parse(currentUrl).port.takeIf { it != -1 }?.toString().orEmpty()
+
+        val input = EditText(this).apply {
+            setText(currentPort)
+            hint = "مثال: 9302"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setPadding(36, 28, 36, 28)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("تغيير المنفذ (Port)")
+            .setView(input)
+            .setPositiveButton("تطبيق") { _, _ ->
+                val updated = applyPortToUrl(currentUrl, input.text.toString())
+                saveUrl(updated)
+                webView?.loadUrl(updated)
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
     private fun openWebView(url: String) {
         setContentView(R.layout.activity_main)
+
+        findViewById<Button>(R.id.btnChangeUrl).setOnClickListener {
+            showUrlSetupScreen(getSavedUrl())
+        }
+
+        findViewById<Button>(R.id.btnPort).setOnClickListener {
+            showPortDialog()
+        }
+
         val wv = findViewById<WebView>(R.id.webview)
         webView = wv
 
@@ -174,7 +242,26 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         }
 
-        wv.webViewClient = WebViewClient()
+        wv.webViewClient = object : WebViewClient() {
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                if (request?.isForMainFrame == true) {
+                    val desc = error?.description?.toString() ?: "تعذر الاتصال بالسيرفر"
+                    val html = """
+                        <html><body style="background:#0b0f19;color:#fff;font-family:sans-serif;padding:24px;text-align:center;">
+                        <h3>تعذر فتح الصفحة</h3>
+                        <p style="color:#94a3b8;">$desc</p>
+                        <p style="color:#64748b;font-size:13px;">تأكد من تشغيل السيرفر ومنفذه أو استخدم أزرار «تغيير الرابط» و«المنفذ» بالأعلى.</p>
+                        </body></html>
+                    """.trimIndent()
+                    view?.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                }
+            }
+        }
+
         wv.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 webView: WebView?,
