@@ -26,3 +26,14 @@ jobs:
       - name: Check API syntax
         working-directory: server
         run: npm run check
+      - name: Check hosting panel JavaScript syntax
+        working-directory: server
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const html = fs.readFileSync("public/index.html", "utf8");
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          if (!scripts.length) throw new Error("No inline panel script found");
+          fs.writeFileSync("/tmp/edwin-panel-check.js", scripts.map(match => match[1]).join("\\n"));
+          NODE
+          node --check /tmp/edwin-panel-check.js
