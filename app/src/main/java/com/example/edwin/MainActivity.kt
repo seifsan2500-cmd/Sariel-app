@@ -1,11 +1,9 @@
-package com.example.edwin
+package com.lexhost.app
 
-import android.Manifest
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -38,26 +36,10 @@ class MainActivity : AppCompatActivity() {
             filePathCallback = null
         }
 
-    private val requestPermissions =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            startEntryFlow()
-        }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val permissions = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions += Manifest.permission.READ_MEDIA_IMAGES
-            permissions += Manifest.permission.READ_MEDIA_VIDEO
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                permissions += Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-            }
-        } else {
-            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-
-        requestPermissions.launch(permissions.toTypedArray())
+        startEntryFlow()
     }
 
     private fun getSavedUrl(): String {
@@ -108,14 +90,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         val titleView = TextView(this).apply {
-            text = "إعداد سيرفر Edwin"
+            text = "إعداد LEX HOST"
             textSize = 22f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
         val hintView = TextView(this).apply {
-            text = "أدخل رابط السيرفر أو IP مع المنفذ (مثال: http://78.154.103.54:9302)"
+            text = "أدخل رابط السيرفر أو IP مع المنفذ (مثال: https://your-wispbyte-domain)"
             textSize = 13f
             setTextColor(Color.parseColor("#94A3B8"))
             gravity = Gravity.CENTER
@@ -124,7 +106,7 @@ class MainActivity : AppCompatActivity() {
 
         val urlInput = EditText(this).apply {
             setText(prefill)
-            hint = "http://host:port أو https://..."
+            hint = "https://your-wispbyte-domain"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#64748B"))
             setBackgroundColor(Color.parseColor("#1E293B"))
@@ -239,7 +221,7 @@ class MainActivity : AppCompatActivity() {
             databaseEnabled = true
             allowFileAccess = true
             allowContentAccess = true
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
 
         wv.webViewClient = object : WebViewClient() {
