@@ -5,6 +5,7 @@ const helmet = require("helmet");
 const cookieSession = require("cookie-session");
 const multer = require("multer");
 const extract = require("extract-zip");
+const archiver = require("archiver");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -470,6 +471,23 @@ app.post("/api/servers/:id/plugins", requireAuth, upload.single("file"), async (
     }
   } catch (e) { res.status(400).json({ error: "تعذر تثبيت الإضافة: " + e.message }); }
   finally { if (req.file && fs.existsSync(req.file.path)) fs.rmSync(req.file.path, { force: true }); }
+});
+app.get("/api/servers/:id/plugins/:pluginId/download", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const id = pluginSlug(req.params.pluginId);
+    const dir = path.join(pluginRoot(s.id), id);
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return res.status(404).json({ error: "الإضافة غير موجودة" });
+    res.attachment(id + ".zip");
+    const archive = archiver("zip", { zlib: { level: 8 } });
+    archive.on("error", error => {
+      if (!res.headersSent) res.status(500).json({ error: "تعذر تجهيز ملف الإضافة" });
+      else res.destroy(error);
+    });
+    archive.pipe(res);
+    archive.directory(dir, false);
+    archive.finalize();
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.post("/api/servers/:id/plugins/:pluginId/toggle", requireAuth, (req, res) => {
   try {
