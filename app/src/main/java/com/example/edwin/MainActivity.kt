@@ -56,7 +56,7 @@ class MainActivity : AppCompatActivity() {
         var url = input.trim()
         if (url.isEmpty()) return ""
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            url = "http://$url"
+            url = "https://$url"
         }
         return url.trimEnd('/')
     }
@@ -90,14 +90,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         val titleView = TextView(this).apply {
-            text = "إعداد LEX HOST"
+            text = "إعداد Edwin"
             textSize = 22f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
         val hintView = TextView(this).apply {
-            text = "أدخل رابط السيرفر أو IP مع المنفذ (مثال: https://your-wispbyte-domain)"
+            text = "أدخل رابط Edwin API الآمن (مثال: https://edwin.example.com)"
             textSize = 13f
             setTextColor(Color.parseColor("#94A3B8"))
             gravity = Gravity.CENTER
@@ -106,7 +106,7 @@ class MainActivity : AppCompatActivity() {
 
         val urlInput = EditText(this).apply {
             setText(prefill)
-            hint = "https://your-wispbyte-domain"
+            hint = "https://your-edwin-domain"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#64748B"))
             setBackgroundColor(Color.parseColor("#1E293B"))
@@ -236,7 +236,7 @@ class MainActivity : AppCompatActivity() {
                         <html><body style="background:#0b0f19;color:#fff;font-family:sans-serif;padding:24px;text-align:center;">
                         <h3>تعذر فتح الصفحة</h3>
                         <p style="color:#94a3b8;">$desc</p>
-                        <p style="color:#64748b;font-size:13px;">تأكد من تشغيل السيرفر ومنفذه أو استخدم أزرار «تغيير الرابط» و«المنفذ» بالأعلى.</p>
+                        <p style="color:#64748b;font-size:13px;">تأكد من تشغيل Edwin API ورابط HTTPS أو استخدم زر تغيير الرابط بالأعلى.</p>
                         </body></html>
                     """.trimIndent()
                     view?.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
