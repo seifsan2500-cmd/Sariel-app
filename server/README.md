@@ -11,12 +11,14 @@ Edwin is a single-owner hosting manager. The Android app talks to this API; the 
 
 ## Deploy
 
-1. Create an absolute host directory for data (for example `/opt/edwin-data`).\n2. Copy `.env.example` to `.env` and set `EDWIN_HOST_DATA_DIR=/opt/edwin-data`.
-4. Set a unique `EDWIN_ADMIN_PASSWORD` (12+ characters) and `EDWIN_SESSION_SECRET` (32+ random characters).
+1. Create an absolute host directory for data (for example `/opt/edwin-data`).
+2. Copy the repository-root `.env.example` to `.env` and set `EDWIN_HOST_DATA_DIR=/opt/edwin-data`.
+3. Copy `server/.env.example` to `server/.env`.
+4. Set a unique `EDWIN_ADMIN_PASSWORD` (12+ characters) and `EDWIN_SESSION_SECRET` (32+ random characters) in `server/.env`.
 5. Review the resource limits and server count.
 6. From the repository root run `docker compose up -d --build`.
-5. Put the service behind an HTTPS reverse proxy before exposing it publicly.
-6. Enter the HTTPS API URL in the Edwin Android app.
+7. Put the service behind an HTTPS reverse proxy before exposing it publicly.
+8. Enter the HTTPS API URL in the Edwin Android app.
 
 ## Use
 
