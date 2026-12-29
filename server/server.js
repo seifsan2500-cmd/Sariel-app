@@ -373,8 +373,10 @@ app.get("/api/servers/:id/files/download", requireAuth, (req, res) => {
 app.post("/api/servers/:id/files/delete", requireAuth, (req, res) => {
   try {
     const s = requireProject(req, res); if (!s) return;
-    const relative = String(req.body?.path || "");
-    if (!relative) return res.status(400).json({ error: "لا يمكن حذف مجلد المشروع الرئيسي" });
+    const relative = String(req.body?.path || "").replace(/\\/g, "/");
+    if (!relative || path.posix.normalize(relative) === "." || path.posix.normalize(relative) === "/") {
+      return res.status(400).json({ error: "لا يمكن حذف مجلد المشروع الرئيسي" });
+    }
     const target = projectPath(s.id, relative);
     if (!fs.existsSync(target)) return res.status(404).json({ error: "المسار غير موجود" });
     fs.rmSync(target, { recursive: true, force: true });
