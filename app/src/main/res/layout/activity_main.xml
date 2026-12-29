@@ -20,7 +20,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="LEX HOST"
+            android:text="Edwin · v2.0.0"
             android:textColor="#A78BFA"
             android:textStyle="bold"
             android:textSize="18sp" />
