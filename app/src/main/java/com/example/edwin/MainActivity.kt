@@ -10,6 +10,10 @@ import android.view.Gravity
 import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.CookieManager
+import android.os.Build
+import android.view.inputmethod.EditorInfo
+import android.content.Intent
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -220,11 +224,58 @@ class MainActivity : AppCompatActivity() {
             domStorageEnabled = true
             databaseEnabled = true
             allowFileAccess = false
-            allowContentAccess = true
+            allowContentAccess = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
 
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, false)
+
+        val address = findViewById<EditText>(R.id.browserAddress)
+        fun navigateBrowser() {
+            var target = address.text.toString().trim()
+            if (target.isEmpty()) return
+            if (!target.contains("://")) {
+                target = if (target.contains(" ") || !target.contains(".")) {
+                    "https://www.google.com/search?q=" + Uri.encode(target)
+                } else "https://$target"
+            }
+            val parsed = Uri.parse(target)
+            if (parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank()) {
+                address.error = "استخدم رابط HTTP أو HTTPS صالحاً"
+                return
+            }
+            wv.loadUrl(parsed.toString())
+        }
+        findViewById<Button>(R.id.btnBrowserGo).setOnClickListener { navigateBrowser() }
+        findViewById<Button>(R.id.btnBrowserReload).setOnClickListener { wv.reload() }
+        findViewById<Button>(R.id.btnBrowserBack).setOnClickListener {
+            if (wv.canGoBack()) wv.goBack() else wv.loadUrl(getSavedUrl())
+        }
+        address.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                navigateBrowser()
+                true
+            } else false
+        }
+
         wv.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val uri = request?.url ?: return true
+                return when (uri.scheme?.lowercase()) {
+                    "http", "https" -> false
+                    else -> true
+                }
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                if (!url.isNullOrBlank() && (url.startsWith("https://") || url.startsWith("http://"))) {
+                    address.setText(url)
+                    CookieManager.getInstance().flush()
+                }
+            }
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,
