@@ -17,9 +17,8 @@
 <div id="detail" class="card hidden"><div class="top"><div><h2 id="detailName">الخادم</h2><div id="detailMeta" class="muted"></div></div><button class="alt" onclick="closeDetail()">رجوع</button></div>
 <div class="actions"><button onclick="control('start')">تشغيل</button><button class="alt" onclick="control('restart')">إعادة تشغيل</button><button class="stop" onclick="control('stop')">إيقاف</button><button class="stop" onclick="removeServer()">حذف الخادم</button></div>
 <div class="grid"><div><label class="field">رفع ملفات البوت (ZIP)<input id="zip" type="file" accept=".zip,application/zip"></label><button onclick="uploadZip()">رفع واستخراج</button></div><div class="notice">الحد الافتراضي لكل حاوية: 512MB RAM و1 CPU. يمكن تعديل الحدود من إعدادات الخادم.</div></div>
-<h2 style="margin-top:20px">Console / السجلات</h2><pre id="logs">بانتظار السجلات...</pre><button class="alt" onclick="refreshLogs()">تحديث السجلات</button></section>
-
-<div class="card" id="fileManager" style="margin-top:18px">
+<h2 style="margin-top:20px">Console / السجلات</h2><pre id="logs">بانتظار السجلات...</pre><button class="alt" onclick="refreshLogs()">تحديث السجلات</button>
+<div class="card hidden" id="fileManager" style="margin-top:18px">
   <div class="top"><div><h2>مدير الملفات</h2><div class="muted">رفع الملفات وتصفحها وتعديل الملفات النصية</div></div><button class="alt" onclick="loadFiles()">تحديث</button></div>
   <div class="grid">
     <label>المجلد الحالي<input id="filePath" readonly value="/"></label>
@@ -33,6 +32,7 @@
   <div id="fileList" class="card" style="margin-top:12px;max-height:260px;overflow:auto"></div>
   <div class="field"><div id="editingFile" class="muted">اختر ملفاً نصياً لتعديله</div><textarea id="fileEditor" spellcheck="false" style="width:100%;min-height:220px;padding:12px;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:#070b13;color:var(--text);font:13px ui-monospace,monospace;direction:ltr;text-align:left"></textarea><button onclick="saveFile()">حفظ الملف</button></div>
 </div>
+</section>
 
 <div id="message" class="hint" role="status"></div>
 </section></main>
@@ -47,7 +47,7 @@ function showCreate(){$('create').classList.remove('hidden')}
 function hideCreate(){$('create').classList.add('hidden')}
 async function createServer(){try{const d=await api('/api/servers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('newName').value,runtime:$('runtime').value,command:$('command').value})});hideCreate();await loadServers();openServer(d.server);say('تم إنشاء الخادم')}catch(e){say(e.message)}}
 function openServer(s){selected=s.id;currentFolder='';editingPath='';$('fileEditor').value='';$('editingFile').textContent='اختر ملفاً نصياً لتعديله';$('detail').classList.remove('hidden');$('detailName').textContent=s.name;$('detailMeta').textContent=s.runtime+' · '+s.status;refreshLogs();loadFiles('');clearInterval(timer);timer=setInterval(async()=>{await refreshLogs();await loadServers()},5000)}
-function closeDetail(){selected=null;clearInterval(timer);$('detail').classList.add('hidden')}
+function closeDetail(){selected=null;clearInterval(timer);$('detail').classList.add('hidden');$('fileManager').classList.add('hidden')}
 async function control(action){if(!selected)return;try{await api('/api/servers/'+selected+'/'+action,{method:'POST'});say('تم إرسال أمر '+action);await loadServers();await refreshLogs()}catch(e){say(e.message)}}
 async function removeServer(){if(!selected||!confirm('حذف الخادم وملفاته نهائياً؟'))return;try{await api('/api/servers/'+selected,{method:'DELETE'});closeDetail();await loadServers();say('تم الحذف')}catch(e){say(e.message)}}
 async function uploadZip(){const f=$('zip').files[0];if(!selected||!f)return say('اختر ملف ZIP');const fd=new FormData();fd.append('file',f);try{await api('/api/servers/'+selected+'/upload',{method:'POST',body:fd});say('تم رفع الملفات واستخراجها');$('zip').value=''}catch(e){say(e.message)}}
