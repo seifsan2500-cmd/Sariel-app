@@ -77,6 +77,7 @@ function getServer(id) {
   return readDb().find(s => s.id === id) || null;
 }
 function serverDir(id) { return path.join(SERVERS_DIR, id); }
+function dockerServerDir(id) { return path.join(process.env.EDWIN_HOST_SERVERS_DIR || SERVERS_DIR, id); }
 function containerName(id) { return "edwin-" + id; }
 async function docker(args, timeout = 120000) {
   return execFileAsync("docker", args, { timeout, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
@@ -168,8 +169,8 @@ app.post("/api/servers/:id/start", requireAuth, async (req, res) => {
         "run", "-d", "--name", containerName(s.id), "--restart", "unless-stopped",
         "--label", "app.edwin.managed=true", "--memory", MEMORY_LIMIT, "--cpus", CPU_LIMIT,
         "--pids-limit", "256", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
-        "--init", "--network", "bridge", "-v", serverDir(s.id) + ":/workspace:rw",
-        "-w", "/workspace", s.image, "sh", "-lc", s.command
+        "--init", "--network", "bridge",
+        "-w", "/workspace", "-v", dockerServerDir(s.id) + ":/workspace:rw", s.image, "sh", "-lc", s.command
       ], 120000);
     }
     res.json({ ok: true, server: await snapshot(s) });
