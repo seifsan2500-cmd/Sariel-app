@@ -19,7 +19,7 @@ const SERVERS_DIR = path.join(ROOT, "servers");
 const DB_FILE = path.join(ROOT, "servers.json");
 const ADMIN_PASSWORD = process.env.EDWIN_ADMIN_PASSWORD || "";
 const SESSION_SECRET = process.env.EDWIN_SESSION_SECRET || "";
-const MAX_SERVERS = Math.max(1, Number(process.env.EDWIN_MAX_SERVERS || 20));
+const MAX_SERVERS = Math.max(0, Number(process.env.EDWIN_MAX_SERVERS ?? 0));
 const MAX_UPLOAD_MB = Math.max(1, Number(process.env.EDWIN_MAX_UPLOAD_MB || 100));
 const MEMORY_LIMIT = process.env.EDWIN_CONTAINER_MEMORY || "512m";
 const CPU_LIMIT = String(Math.max(0.1, Number(process.env.EDWIN_CONTAINER_CPUS || 1)));
@@ -171,7 +171,7 @@ app.get("/api/servers", requireAuth, async (_req, res) => {
 });
 app.post("/api/servers", requireAuth, async (req, res) => {
   const rows = readDb();
-  if (rows.length >= MAX_SERVERS) return res.status(429).json({ error: "وصلت إلى الحد الأقصى للخوادم المحدد في إعدادات Edwin" });
+  if (MAX_SERVERS > 0 && rows.length >= MAX_SERVERS) return res.status(429).json({ error: "وصلت إلى الحد الأقصى للخوادم المحدد في إعدادات Edwin" });
   const name = String(req.body?.name || "").trim().slice(0, 48);
   const runtime = String(req.body?.runtime || "node");
   const version = String(req.body?.version || runtimes[runtime]?.defaultVersion || "");
