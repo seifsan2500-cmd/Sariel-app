@@ -127,9 +127,10 @@ async function loadPlugins(){
       info.append(name,desc);
       const toggle=document.createElement('button');toggle.className='alt';toggle.textContent=p.enabled?'تعطيل':'تفعيل';
       toggle.onclick=async()=>{try{await api('/api/servers/'+selected+'/plugins/'+encodeURIComponent(p.id)+'/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!p.enabled})});await loadPlugins()}catch(e){say(e.message)}};
+      const download=document.createElement('button');download.className='alt';download.textContent='تنزيل ZIP';download.onclick=()=>{window.location.href='/api/servers/'+selected+'/plugins/'+encodeURIComponent(p.id)+'/download'};
       const del=document.createElement('button');del.className='stop';del.textContent='حذف';
       del.onclick=async()=>{if(!confirm('حذف الإضافة '+(p.name||p.id)+'؟'))return;try{await api('/api/servers/'+selected+'/plugins/'+encodeURIComponent(p.id),{method:'DELETE'});await loadPlugins()}catch(e){say(e.message)}};
-      row.append(info,toggle,del);box.append(row);
+      row.append(info,toggle,download,del);box.append(row);
     });
   }catch(e){say(e.message)}
 }
