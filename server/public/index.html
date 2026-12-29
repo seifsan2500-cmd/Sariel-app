@@ -13,13 +13,13 @@
 <section id="dashboard" class="hidden">
 <div class="top"><div><h2>خوادمي</h2><div class="muted">كل بطاقة تمثل بيئة تشغيل مستقلة</div></div><button onclick="showCreate()">+ إنشاء خادم</button></div>
 <div id="servers" class="grid"></div>
-<div id="create" class="card hidden"><h2>إنشاء خادم</h2><div class="grid"><label>اسم الخادم<input id="newName" placeholder="My Bot"></label><label>لغة التشغيل<select id="runtime"><option value="node">Node.js 22</option><option value="python">Python 3.12</option><option value="bun">Bun</option></select></label></div><label>أمر التشغيل<input id="command" value="node index.js"></label><div class="actions"><button onclick="createServer()">إنشاء</button><button class="alt" onclick="hideCreate()">إلغاء</button></div></div>
+<div id="create" class="card hidden"><h2>إنشاء خادم</h2><div class="grid"><label>اسم الخادم<input id="newName" placeholder="My Bot"></label><label>لغة التشغيل<select id="runtime" onchange="fillVersions('runtime','version')"><option value="node">Node.js</option><option value="python">Python</option><option value="bun">Bun</option></select></label><label>الإصدار<select id="version"></select></label></div><label>أمر التشغيل<input id="command" value="node index.js"></label><div class="actions"><button onclick="createServer()">إنشاء</button><button class="alt" onclick="hideCreate()">إلغاء</button></div></div>
 <div id="detail" class="card hidden"><div class="top"><div><h2 id="detailName">الخادم</h2><div id="detailMeta" class="muted"></div></div><button class="alt" onclick="closeDetail()">رجوع</button></div>
 <div class="actions"><button onclick="control('start')">تشغيل</button><button class="alt" onclick="control('restart')">إعادة تشغيل</button><button class="stop" onclick="control('stop')">إيقاف</button><button class="alt" onclick="toggleStartup()">إعدادات التشغيل</button><button class="alt" onclick="toggleFiles()">مدير الملفات</button><button class="stop" onclick="removeServer()">حذف الخادم</button></div>
 <div id="startupPanel" class="card hidden" style="margin-top:16px">
   <h2>إعدادات التشغيل والموارد</h2>
   <div class="grid">
-    <label>لغة التشغيل<select id="startupRuntime"><option value="node">Node.js 22</option><option value="python">Python 3.12</option><option value="bun">Bun</option></select></label>
+    <label>لغة التشغيل<select id="startupRuntime" onchange="fillVersions('startupRuntime','startupVersion')"><option value="node">Node.js</option><option value="python">Python</option><option value="bun">Bun</option></select></label><label>الإصدار<select id="startupVersion"></select></label>
     <label>أمر التشغيل<input id="startupCommand" placeholder="node index.js"></label>
     <label>حد الذاكرة RAM<input id="startupMemory" value="512m" placeholder="512m"></label>
     <label>عدد أنوية CPU<input id="startupCpus" type="number" min="0.1" max="8" step="0.1" value="1"></label>
@@ -51,6 +51,12 @@
 </section></main>
 <script>
 const $=id=>document.getElementById(id);let selected=null,timer=null;
+const runtimeVersions={node:['20','22','24'],python:['3.11','3.12','3.13'],bun:['1']};
+function fillVersions(runtimeId,versionId,selectedVersion){
+  const box=$(versionId);if(!box)return;const values=runtimeVersions[$(runtimeId).value]||[];
+  box.innerHTML='';values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;box.append(o)});
+  if(selectedVersion&&values.includes(String(selectedVersion)))box.value=String(selectedVersion);
+}
 async function api(url,opts={}){const r=await fetch(url,{credentials:'same-origin',...opts});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||'حدث خطأ في الطلب');return d}
 function say(t){$('message').textContent=t}
 async function login(){try{await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('password').value})});$('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');$('loginError').textContent='';await loadServers()}catch(e){$('loginError').textContent=e.message}}
@@ -58,15 +64,15 @@ async function logout(){await api('/api/logout',{method:'POST'});location.reload
 async function loadServers(){try{const d=await api('/api/servers');$('servers').innerHTML='';d.servers.forEach(s=>{const el=document.createElement('article');el.className='card server';const title=document.createElement('b');title.textContent=s.name;const status=document.createElement('div');status.className='pill '+(s.running?'on':'off');status.textContent=s.running?'يعمل':'متوقف';const meta=document.createElement('p');meta.className='muted';meta.textContent=s.runtime+' · RAM '+s.stats.memory+' · CPU '+s.stats.cpu;el.append(title,status,meta);el.onclick=()=>openServer(s);$('servers').append(el)});if(!d.servers.length)$('servers').innerHTML='<div class="notice">لا توجد خوادم بعد. اضغط إنشاء خادم للبدء.</div>'}catch(e){say(e.message)}}
 function showCreate(){$('create').classList.remove('hidden')}
 function hideCreate(){$('create').classList.add('hidden')}
-async function createServer(){try{const d=await api('/api/servers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('newName').value,runtime:$('runtime').value,command:$('command').value})});hideCreate();await loadServers();openServer(d.server);say('تم إنشاء الخادم')}catch(e){say(e.message)}}
-function openServer(s){selected=s.id;currentFolder='';editingPath='';$('fileEditor').value='';$('editingFile').textContent='اختر ملفاً نصياً لتعديله';$('detail').classList.remove('hidden');$('detailName').textContent=s.name;$('detailMeta').textContent=s.runtime+' · '+s.status+' · RAM '+(s.stats?.memory||'—')+' · CPU '+(s.stats?.cpu||'—');$('startupRuntime').value=s.runtime||'node';$('startupCommand').value=s.command||'node index.js';$('startupMemory').value=s.memory||'512m';$('startupCpus').value=s.cpus||'1';$('startupEnv').value=Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\\n');refreshLogs();clearInterval(timer);timer=setInterval(async()=>{await refreshLogs();await loadServers()},5000)}
+async function createServer(){try{const d=await api('/api/servers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('newName').value,runtime:$('runtime').value,version:$('version').value,command:$('command').value})});hideCreate();await loadServers();openServer(d.server);say('تم إنشاء الخادم')}catch(e){say(e.message)}}
+function openServer(s){selected=s.id;currentFolder='';editingPath='';$('fileEditor').value='';$('editingFile').textContent='اختر ملفاً نصياً لتعديله';$('detail').classList.remove('hidden');$('detailName').textContent=s.name;$('detailMeta').textContent=s.runtime+' · '+s.status+' · RAM '+(s.stats?.memory||'—')+' · CPU '+(s.stats?.cpu||'—');$('startupRuntime').value=s.runtime||'node';fillVersions('startupRuntime','startupVersion',s.version);$('startupCommand').value=s.command||'node index.js';$('startupMemory').value=s.memory||'512m';$('startupCpus').value=s.cpus||'1';$('startupEnv').value=Object.entries(s.env||{}).map(([k,v])=>k+'='+v).join('\\n');refreshLogs();clearInterval(timer);timer=setInterval(async()=>{await refreshLogs();await loadServers()},5000)}
 function toggleStartup(){$('startupPanel').classList.toggle('hidden')}
 function toggleFiles(){$('fileManager').classList.toggle('hidden');if(!$('fileManager').classList.contains('hidden'))loadFiles(currentFolder)}
 async function saveStartup(){
   const env={};
   for(const line of $('startupEnv').value.split(/\\r?\\n/)){if(!line.trim())continue;const i=line.indexOf('=');if(i<1)return say('صيغة متغير البيئة غير صحيحة: '+line);env[line.slice(0,i).trim()]=line.slice(i+1)}
   try{
-    const d=await api('/api/servers/'+selected+'/startup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({runtime:$('startupRuntime').value,command:$('startupCommand').value,memory:$('startupMemory').value,cpus:$('startupCpus').value,env})});
+    const d=await api('/api/servers/'+selected+'/startup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({runtime:$('startupRuntime').value,version:$('startupVersion').value,command:$('startupCommand').value,memory:$('startupMemory').value,cpus:$('startupCpus').value,env})});
     $('detailMeta').textContent=d.server.runtime+' · '+d.server.status+' · تم حفظ الإعدادات';
     say('تم حفظ إعدادات التشغيل. اضغط تشغيل لتطبيقها.');
     await loadServers();
@@ -126,5 +132,6 @@ async function uploadFile(){
   try{await api('/api/servers/'+selected+'/files/upload',{method:'POST',body:fd});$('singleFile').value='';await loadFiles();say('تم رفع الملف')}catch(e){say(e.message)}
 }
 
+fillVersions('runtime','version','22');fillVersions('startupRuntime','startupVersion','22');
 api('/api/health').catch(()=>{});
 </script></body></html>
