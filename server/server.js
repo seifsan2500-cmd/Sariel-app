@@ -340,6 +340,15 @@ app.post("/api/servers/:id/files/create", requireAuth, (req, res) => {
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
+app.get("/api/servers/:id/files/download", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const file = projectPath(s.id, req.query.path || "");
+    const stat = fs.statSync(file);
+    if (!stat.isFile()) return res.status(400).json({ error: "المسار ليس ملفاً" });
+    res.download(file, path.basename(file));
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
 app.post("/api/servers/:id/files/delete", requireAuth, (req, res) => {
   try {
     const s = requireProject(req, res); if (!s) return;
