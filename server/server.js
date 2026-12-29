@@ -125,7 +125,7 @@ async function snapshot(s) {
     } catch {}
     try {
       const { stdout } = await docker(["inspect", "-f", "{{.State.StartedAt}}", containerName(s.id)], 15000);
-      uptime = formatUptime(stdout.trim());
+      uptime = await formatUptime(stdout.trim());
     } catch {}
   }
   return { ...s, status, running, uptime, stats };
@@ -438,9 +438,14 @@ app.post("/api/servers/:id/plugins", requireAuth, upload.single("file"), async (
     const staging = path.join(root, "." + slug + "-" + crypto.randomBytes(4).toString("hex"));
     fs.mkdirSync(staging, { recursive: true });
     try {
+      let expandedBytes = 0;
+      let entryCount = 0;
       await extract(req.file.path, {
         dir: staging,
         onEntry(entry) {
+          entryCount += 1;
+          expandedBytes += Number(entry.uncompressedSize || 0);
+          if (entryCount > 2000 || expandedBytes > 200 * 1024 * 1024) throw new Error("الإضافة تتجاوز حدود الملفات أو الحجم بعد فك الضغط");
           const entryPath = String(entry.fileName || "").replace(/\\\\/g, "/");
           const resolved = path.resolve(staging, entryPath);
           if (entryPath.startsWith("/") || entryPath.split("/").includes("..") || (resolved !== staging && !resolved.startsWith(staging + path.sep))) {
