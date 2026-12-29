@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>𝗦𝗮𝗿𝗶𝗲𝗹 𝗫 🇸🇰 — 5D / 10D</title>
+  <style>
+    :root {
+      --acc: #00f0ff; --sec: #7b61ff; --blur: 34px; --alpha: 0.65;
+      --border: rgba(255,255,255,0.24); --txt: #f7f9ff; --muted: rgba(247,249,255,0.68);
+      --mx: 50%; --my: 50%;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--txt); perspective: 1800px; overflow-x: hidden;
+      background:
+        radial-gradient(650px circle at var(--mx) var(--my), color-mix(in srgb, var(--acc) 26%, transparent), transparent 60%),
+        radial-gradient(circle at 12% 16%, color-mix(in srgb, var(--acc) 35%, transparent), transparent 45%),
+        radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--sec) 38%, transparent), transparent 48%),
+        #05070e;
+      background-size: cover; background-position: center; background-attachment: fixed;
+    }
+    body.mode-10d .panel {
+      border-radius: 36px;
+      box-shadow: 0 32px 90px rgba(0,0,0,0.62), 0 0 28px color-mix(in srgb, var(--acc) 28%, transparent), inset 0 1px 0 rgba(255,255,255,0.38);
+      border-color: color-mix(in srgb, var(--acc) 55%, var(--border));
+    }
+    .lock { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; backdrop-filter: blur(28px); background: rgba(0,0,0,0.45); }
+    .hero { width: 250px; max-width: 82vw; border-radius: 34px; border: 1px solid var(--border); box-shadow: 0 32px 80px rgba(0,0,0,0.65); transition: transform .2s ease; }
+    .panel {
+      position: relative; overflow: hidden; background: rgba(12,16,26,var(--alpha));
+      border: 1px solid var(--border); border-radius: 28px; padding: 16px;
+      backdrop-filter: blur(var(--blur)) saturate(190%); -webkit-backdrop-filter: blur(var(--blur)) saturate(190%);
+      transition: transform .22s ease, border-color .22s ease;
+    }
+    .box { width: 340px; max-width: 92vw; text-align: center; }
+    input, textarea, select { width: 100%; background: rgba(255,255,255,0.08); color: var(--txt); border: 1px solid var(--border); border-radius: 16px; padding: 10px 13px; margin-top: 6px; outline: none; }
+    button { background: linear-gradient(135deg, var(--acc), var(--sec)); color: #05070e; border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer; font-weight: 800; }
+    button.sec { background: rgba(255,255,255,0.14); color: var(--txt); border: 1px solid var(--border); }
+    button.red { background: rgba(255,69,58,0.92); color: #fff; }
+    .app { display: none; max-width: 1080px; margin: 0 auto; padding: 16px; gap: 14px; flex-direction: column; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .deck { display: flex; gap: 12px; overflow-x: auto; padding: 10px 2px 16px; }
+    .sess { min-width: 205px; flex: 1 0 205px; cursor: pointer; }
+    .sess:hover { transform: translateY(-6px); border-color: var(--acc); }
+    .pill { display: inline-flex; padding: 4px 11px; border-radius: 999px; font-size: 12px; background: rgba(255,255,255,0.12); border: 1px solid var(--border); }
+    .seg { display: inline-flex; gap: 6px; flex-wrap: wrap; padding: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid var(--border); margin-bottom: 14px; }
+    .seg button.active { background: linear-gradient(135deg, var(--acc), var(--sec)); color: #05070e; }
+    .seg button:not(.active) { background: transparent; color: var(--muted); }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap: 12px; }
+    .chat { display: grid; grid-template-columns: 250px 1fr; gap: 12px; min-height: 360px; }
+    @media(max-width:720px){ .chat { grid-template-columns: 1fr; } }
+    .list { border: 1px solid var(--border); border-radius: 20px; padding: 10px; max-height: 380px; overflow: auto; background: rgba(0,0,0,0.25); }
+    .item { padding: 8px 10px; border-radius: 12px; cursor: pointer; margin-bottom: 6px; background: rgba(255,255,255,0.06); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .logs { direction: ltr; text-align: left; background: rgba(0,0,0,0.48); border: 1px solid var(--border); border-radius: 18px; padding: 12px; max-height: 240px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .stat { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.7; }
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="lockScreen" class="lock">
+    <img id="heroImg" class="hero" src="/assets/login.jpg" onerror="this.src='/assets/login.svg'" alt="Sariel" />
+    <div class="panel box">
+      <div style="font-weight:900;margin-bottom:8px">ضع المتغير SARIEL_PASSWORD</div>
+      <input id="passInput" type="password" placeholder="SARIEL_PASSWORD" />
+      <button style="width:100%;margin-top:12px" onclick="login()">دخول</button>
+    </div>
+  </div>
+
+  <div id="app" class="app">
+    <div class="panel topbar">
+      <div>
+        <strong id="brandTitle" style="font-size:18px">𝗦𝗮𝗿𝗶𝗲𝗹 𝗫 🇸🇰 · 5D</strong>
+        <div id="subHeader" class="stat">اختر جلسة للدخول إلى لوحة التحكم الخاصة بها</div>
+      </div>
+      <div class="row" style="margin:0">
+        <button id="backBtn" class="sec" style="display:none" onclick="exitSession()">← الجلسات</button>
+        <button class="sec" onclick="toggleShapeMode()">تبديل 5D / 10D</button>
+        <button class="sec" onclick="openStandaloneStyle()">الستايل</button>
+      </div>
+    </div>
+
+    <div id="pickerView" class="panel">
+      <div style="font-weight:700;margin-bottom:8px">اختر جلسة (5 جلسات مستقلة)</div>
+      <div id="sessionDeck" class="deck"></div>
+    </div>
+
+    <div id="sessionPanel" class="panel" style="display:none">
+      <div class="topbar" style="margin-bottom:12px">
+        <div>
+          <strong id="activeTitle">session-1</strong>
+          <div id="activeStats" class="stat">Bot ID: — | Uptime: —</div>
+        </div>
+        <span id="activeBadge" class="pill">متوقف</span>
+      </div>
+
+      <div class="seg">
+        <button id="tabBtn-ctrlTab" class="active" onclick="openTab('ctrlTab')">التحكم</button>
+        <button id="tabBtn-msgTab" onclick="openTab('msgTab')">ماسنجر / E2EE</button>
+        <button id="tabBtn-remoteTab" onclick="openTab('remoteTab')">أوامر صامتة</button>
+        <button id="tabBtn-addCmdTab" onclick="openTab('addCmdTab')">إضافة أمر</button>
+        <button id="tabBtn-filesTab" onclick="openTab('filesTab')">مدير الملفات</button>
+        <button id="tabBtn-styleTab" onclick="openTab('styleTab')">الستايل</button>
+      </div>
+
+      <div id="ctrlTab">
+        <label>الكوكيز (SarielState.json)</label>
+        <textarea id="stateArea" rows="5" style="direction:ltr;text-align:left;font-family:monospace"></textarea>
+        <div class="row">
+          <button onclick="saveState()">حفظ الكوكيز</button>
+          <button onclick="ctrl('start')">تشغيل</button>
+          <button class="sec" onclick="ctrl('restart')">إعادة تشغيل</button>
+          <button class="red" onclick="ctrl('stop')">إيقاف</button>
+        </div>
+        <div class="grid2" style="margin-top:14px">
+          <div>
+            <label>أدمن البوت (مفصولة بفاصلة)</label><input id="adminsInput" />
+            <label style="margin-top:10px;display:block">بادئة الجلسة</label><input id="prefixInput" />
+            <label style="margin-top:12px;display:flex;gap:8px;align-items:center"><input id="noPrefixChk" type="checkbox" style="width:auto;margin:0" /><span>✅ تنفيذ الأوامر بدون بادئة</span></label>
+          </div>
+          <div>
+            <label>اسم البوت</label><input id="botNameInput" />
+            <label style="margin-top:10px;display:block">كنية البوت</label><input id="botNickInput" />
+            <label style="margin-top:10px;display:block">كنية المطور</label><input id="devNickInput" />
+            <div class="row">
+              <label style="display:flex;gap:6px;align-items:center"><input id="protBotChk" type="checkbox" style="width:auto;margin:0" /> حماية كنية البوت</label>
+              <label style="display:flex;gap:6px;align-items:center"><input id="protDevChk" type="checkbox" style="width:auto;margin:0" /> حماية كنية المطور</label>
+            </div>
+          </div>
+        </div>
+        <button style="margin-top:12px" onclick="saveCfg()">حفظ إعدادات الجلسة</button>
+        <div style="margin-top:14px"><strong>السجلات</strong><div id="logsBox" class="logs"></div></div>
+      </div>
+
+      <div id="msgTab" style="display:none">
+        <div class="chat">
+          <div id="threadsList" class="list"></div>
+          <div class="list" style="display:flex;flex-direction:column;justify-content:space-between">
+            <div id="msgsBox">اختر غروباً أو محادثة E2EE</div>
+            <div class="row">
+              <input id="msgText" placeholder="اكتب رسالة..." style="flex:1;margin:0" />
+              <input id="msgFile" type="file" accept="image/*,audio/*" style="width:auto;margin:0" />
+              <button onclick="sendChatMsg()">إرسال</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="remoteTab" style="display:none">
+        <label>اختر غروب أو محادثة E2EE</label><select id="remoteThread"></select>
+        <label style="margin-top:10px;display:block">الأمر (ينفذ بصمت)</label><input id="remoteCmd" placeholder="/vix أو أي أمر" />
+        <button style="margin-top:12px" onclick="runSilent()">تنفيذ بصمت</button>
+        <div id="remoteRes" class="logs" style="margin-top:12px"></div>
+      </div>
+
+      <div id="addCmdTab" style="display:none">
+        <div class="grid2">
+          <div><label>المسار (افتراضي: Sariel)</label><input id="cmdDir" value="Sariel" /></div>
+          <div><label>اسم الملف (مثال: mycmd.js)</label><input id="cmdName" placeholder="mycmd.js" /></div>
+        </div>
+        <label style="margin-top:10px;display:block">كود الأمر</label>
+        <textarea id="cmdCode" rows="12" style="direction:ltr;text-align:left;font-family:monospace" placeholder='"use strict"; module.exports = { config: { name: "test" }, onStart: async ({ message }) => message.reply("ok") };'></textarea>
+        <button style="margin-top:12px" onclick="addCustomCmd()">حفظ وإضافة الأمر</button>
+      </div>
+
+      <div id="filesTab" style="display:none">
+        <div class="row" style="margin-top:0">
+          <input id="fmPath" value="" placeholder="المسار الحالي (فارغ = الجذر)" style="flex:1;margin:0;direction:ltr;text-align:left" />
+          <button class="sec" onclick="loadFiles(qs('fmPath').value)">فتح</button>
+          <input id="fmNewName" placeholder="اسم ملف أو مجلد جديد" style="width:200px;margin:0" />
+          <button onclick="createFM('file')">+ ملف</button>
+          <button class="sec" onclick="createFM('dir')">+ مجلد</button>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          <div id="fmList" class="list"></div>
+          <div class="list">
+            <div id="fmEditing" class="stat" style="margin-top:0">اختر ملفاً لتعديله</div>
+            <textarea id="fmEditor" rows="12" style="direction:ltr;text-align:left;font-family:monospace"></textarea>
+            <div class="row"><button onclick="saveFM()">حفظ الملف</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="styleTab" style="display:none">
+        <label>شكل الواجهة</label>
+        <select id="shapeMode"><option value="5d">5D</option><option value="10d">10D</option></select>
+        <label style="margin-top:10px;display:block">ألوان جاهزة</label>
+        <div class="presets">
+          <button class="swatch" style="background:linear-gradient(135deg,#00f0ff,#7b61ff)" onclick="setPreset('#00f0ff','#7b61ff')"></button>
+          <button class="swatch" style="background:linear-gradient(135deg,#ff2e93,#ff9f0a)" onclick="setPreset('#ff2e93','#ff9f0a')"></button>
+          <button class="swatch" style="background:linear-gradient(135deg,#30d158,#0a84ff)" onclick="setPreset('#30d158','#0a84ff')"></button>
+          <button class="swatch" style="background:linear-gradient(135deg,#bf5af2,#ff375f)" onclick="setPreset('#bf5af2','#ff375f')"></button>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          <div><label>اللون الأساسي</label><input id="accentColor" type="color" value="#00f0ff" style="height:44px;padding:4px" /></div>
+          <div><label>اللون الثانوي</label><input id="secColor" type="color" value="#7b61ff" style="height:44px;padding:4px" /></div>
+          <div><label>حدة الزجاج</label><input id="blurRange" type="range" min="10" max="60" value="34" /></div>
+          <div><label>شفافية الطبقات</label><input id="alphaRange" type="range" min="0.25" max="0.92" step="0.03" value="0.65" /></div>
+        </div>
+        <label style="margin-top:12px;display:block">صورة خلفية من المعرض</label>
+        <input id="bgFile" type="file" accept="image/*" />
+        <button style="margin-top:12px" onclick="saveStyle()">حفظ الستايل</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+let currentSession = null, currentThread = null, pollTimer = null, fmActiveFile = null;
+let prefsCache = { mode: '5d', accent: '#00f0ff', secondary: '#7b61ff', blur: 34, alpha: 0.65, bgImage: '' };
+const qs = (id) => document.getElementById(id);
+
+document.addEventListener('pointermove', (e) => {
+  document.documentElement.style.setProperty('--mx', ((e.clientX / innerWidth) * 100).toFixed(1) + '%');
+  document.documentElement.style.setProperty('--my', ((e.clientY / innerHeight) * 100).toFixed(1) + '%');
+});
+
+function applyPrefs(p) {
+  prefsCache = { ...prefsCache, ...p };
+  const r = document.documentElement.style;
+  r.setProperty('--acc', prefsCache.accent || '#00f0ff');
+  r.setProperty('--sec', prefsCache.secondary || '#7b61ff');
+  r.setProperty('--blur', (prefsCache.blur ?? 34) + 'px');
+  r.setProperty('--alpha', prefsCache.alpha ?? 0.65);
+  document.body.classList.toggle('mode-10d', prefsCache.mode === '10d');
+  qs('brandTitle').textContent = '𝗦𝗮𝗿𝗶𝗲𝗹 𝗫 🇸🇰 · ' + (prefsCache.mode === '10d' ? '10D' : '5D');
+  qs('shapeMode').value = prefsCache.mode || '5d';
+  document.body.style.backgroundImage = prefsCache.bgImage ? `url(${prefsCache.bgImage}?t=${Date.now()})` : '';
+}
+function setPreset(a, s) { qs('accentColor').value = a; qs('secColor').value = s; }
+async function toggleShapeMode() {
+  const next = prefsCache.mode === '10d' ? '5d' : '10d';
+  const d = await fetch('/api/prefs', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ mode: next }) }).then(x => x.json());
+  applyPrefs(d);
+}
+async function login() {
+  const r = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ password: qs('passInput').value }) });
+  if (!r.ok) return alert('كلمة المرور غير صحيحة');
+  initApp();
+}
+async function initApp() {
+  const r = await fetch('/api/bootstrap');
+  if (!r.ok) return;
+  const d = await r.json();
+  qs('lockScreen').style.display = 'none'; qs('app').style.display = 'flex';
+  applyPrefs(d.prefs);
+  qs('accentColor').value = d.prefs.accent || '#00f0ff';
+  qs('secColor').value = d.prefs.secondary || '#7b61ff';
+  qs('blurRange').value = d.prefs.blur ?? 34; qs('alphaRange').value = d.prefs.alpha ?? 0.65;
+  renderSessions(d.sessions);
+}
+function renderSessions(list) {
+  const box = qs('sessionDeck'); box.innerHTML = '';
+  list.forEach((s, i) => {
+    const div = document.createElement('div'); div.className = 'panel sess';
+    div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><strong>0${i+1} · ${s.id}</strong><span class="pill">${s.running ? 'يعمل ✅' : 'متوقف ⛔'}</span></div><div class="stat">Bot ID: ${s.botID}<br>Uptime: ${s.uptime}</div>`;
+    div.onclick = () => enterSession(s.id); box.appendChild(div);
+  });
+}
+async function enterSession(id) {
+  currentSession = id; qs('pickerView').style.display = 'none'; qs('sessionPanel').style.display = 'block'; qs('backBtn').style.display = 'inline-block';
+  openTab('ctrlTab'); await refreshSession(true);
+  clearInterval(pollTimer); pollTimer = setInterval(() => refreshSession(false), 3000);
+}
+function exitSession() {
+  clearInterval(pollTimer); currentSession = null; currentThread = null;
+  qs('sessionPanel').style.display = 'none'; qs('backBtn').style.display = 'none'; qs('pickerView').style.display = 'block'; initApp();
+}
+async function refreshSession(fillInputs) {
+  if (!currentSession) return;
+  const d = await fetch('/api/session/' + currentSession).then(x => x.json());
+  qs('activeTitle').textContent = d.id; qs('activeBadge').textContent = d.summary.running ? 'يعمل ✅' : 'متوقف ⛔';
+  qs('activeStats').textContent = `Bot ID: ${d.summary.botID} | Uptime: ${d.summary.uptime}`;
+  qs('logsBox').textContent = d.logs;
+  if (fillInputs) {
+    qs('stateArea').value = d.stateText; qs('adminsInput').value = (d.config.adminIDs || []).join(', ');
+    qs('prefixInput').value = d.config.prefix || '/'; qs('noPrefixChk').checked = !!d.config.noPrefix;
+    qs('botNameInput').value = d.config.botName || ''; qs('botNickInput').value = d.config.botNick || '';
+    qs('devNickInput').value = d.config.devNick || ''; qs('protBotChk').checked = !!d.config.protectBotNick;
+    qs('protDevChk').checked = !!d.config.protectDevNick; loadThreads(); loadFiles('');
+  }
+}
+function openTab(tab) {
+  ['ctrlTab','msgTab','remoteTab','addCmdTab','filesTab','styleTab'].forEach(id => {
+    qs(id).style.display = id === tab ? 'block' : 'none';
+    qs('tabBtn-' + id)?.classList.toggle('active', id === tab);
+  });
+}
+function openStandaloneStyle() { if (!currentSession) enterSession('session-1'); openTab('styleTab'); }
+async function saveState() { await fetch('/api/session/' + currentSession + '/state', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ raw: qs('stateArea').value }) }); alert('تم حفظ الكوكيز'); }
+async function ctrl(action) { await fetch('/api/session/' + currentSession + '/' + action, { method:'POST' }); setTimeout(() => refreshSession(false), 600); }
+async function saveCfg() {
+  const cfg = {
+    adminIDs: qs('adminsInput').value.split(',').map(x => x.trim()).filter(Boolean),
+    prefix: qs('prefixInput').value.trim() || '/', noPrefix: qs('noPrefixChk').checked,
+    botName: qs('botNameInput').value.trim(), botNick: qs('botNickInput').value.trim(), devNick: qs('devNickInput').value.trim(),
+    protectBotNick: qs('protBotChk').checked, protectDevNick: qs('protDevChk').checked
+  };
+  await fetch('/api/session/' + currentSession + '/config', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cfg) });
+  alert('تم حفظ إعدادات الجلسة');
+}
+async function loadThreads() {
+  const d = await fetch('/api/session/' + currentSession + '/threads').then(x => x.json());
+  const box = qs('threadsList'), sel = qs('remoteThread'); box.innerHTML = ''; sel.innerHTML = '';
+  (d.threads || []).forEach((t) => {
+    const item = document.createElement('div'); item.className = 'item'; item.textContent = `${t.isE2EE ? '🔐 ' : '👥 '}${t.name || t.threadID}`;
+    item.onclick = () => openThread(t.threadID); box.appendChild(item);
+    const opt = document.createElement('option'); opt.value = t.threadID; opt.textContent = item.textContent; sel.appendChild(opt);
+  });
+}
+async function openThread(tid) {
+  currentThread = tid;
+  const d = await fetch(`/api/session/${currentSession}/messages?threadID=${encodeURIComponent(tid)}`).then(x => x.json());
+  const box = qs('msgsBox'); box.innerHTML = '';
+  (d.messages || []).forEach((m) => {
+    const div = document.createElement('div'); div.className = 'item';
+    div.innerHTML = `<div style="display:flex;gap:8px;align-items:center"><img src="${m.avatar}" style="width:32px;height:32px;border-radius:50%" /><div><div style="font-size:11px;opacity:.75">${m.senderName}</div><div>${m.body || ''}</div></div></div><button class="red" style="padding:4px 8px;font-size:11px" onclick="delMsg('${m.messageID}')">حذف</button>`;
+    box.appendChild(div);
+  });
+}
+async function sendChatMsg() {
+  if (!currentThread) return;
+  const file = qs('msgFile').files[0]; let fileBase64 = null, fileName = null;
+  if (file) { fileName = file.name; fileBase64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(file); }); }
+  await fetch('/api/session/' + currentSession + '/send', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ threadID: currentThread, body: qs('msgText').value, fileBase64, fileName }) });
+  qs('msgText').value = ''; qs('msgFile').value = ''; openThread(currentThread);
+}
+async function delMsg(messageID) { await fetch('/api/session/' + currentSession + '/unsend', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ messageID }) }); openThread(currentThread); }
+async function runSilent() {
+  const r = await fetch('/api/session/' + currentSession + '/silent', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ threadID: qs('remoteThread').value, command: qs('remoteCmd').value }) }).then(x => x.json());
+  qs('remoteRes').textContent = JSON.stringify(r, null, 2);
+}
+async function addCustomCmd() {
+  const r = await fetch('/api/files/write', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ path: (qs('cmdDir').value || 'Sariel') + '/' + qs('cmdName').value, content: qs('cmdCode').value }) }).then(x => x.json());
+  alert(r.ok ? 'تمت إضافة الأمر' : (r.error || 'خطأ'));
+}
+async function loadFiles(dir) {
+  qs('fmPath').value = dir || '';
+  const d = await fetch('/api/files/list?path=' + encodeURIComponent(dir || '')).then(x => x.json());
+  const box = qs('fmList'); box.innerHTML = '';
+  if (dir) {
+    const up = document.createElement('div'); up.className = 'item'; up.textContent = '⬆️ ..';
+    up.onclick = () => loadFiles(dir.split('/').slice(0, -1).join('/')); box.appendChild(up);
+  }
+  (d.items || []).forEach((it) => {
+    const row = document.createElement('div'); row.className = 'item';
+    const label = document.createElement('span'); label.textContent = (it.isDir ? '📁 ' : '📄 ') + it.name;
+    label.onclick = () => it.isDir ? loadFiles(it.path) : openFMFile(it.path);
+    const del = document.createElement('button'); del.className = 'red'; del.textContent = 'حذف'; del.style.padding = '3px 8px'; del.style.fontSize = '11px';
+    del.onclick = async (e) => { e.stopPropagation(); await fetch('/api/files/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ path: it.path }) }); loadFiles(dir); };
+    row.append(label, del); box.appendChild(row);
+  });
+}
+async function openFMFile(p) {
+  const d = await fetch('/api/files/read?path=' + encodeURIComponent(p)).then(x => x.json());
+  fmActiveFile = p; qs('fmEditing').textContent = 'تعديل: ' + p; qs('fmEditor').value = d.content || '';
+}
+async function createFM(type) {
+  const name = qs('fmNewName').value.trim(); if (!name) return;
+  const target = (qs('fmPath').value ? qs('fmPath').value + '/' : '') + name;
+  await fetch('/api/files/create', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ path: target, type }) });
+  qs('fmNewName').value = ''; loadFiles(qs('fmPath').value);
+}
+async function saveFM() {
+  if (!fmActiveFile) return;
+  await fetch('/api/files/write', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ path: fmActiveFile, content: qs('fmEditor').value }) });
+  alert('تم حفظ الملف');
+}
+async function saveStyle() {
+  const file = qs('bgFile').files[0]; let bgBase64 = null;
+  if (file) bgBase64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(file); });
+  const payload = { mode: qs('shapeMode').value, accent: qs('accentColor').value, secondary: qs('secColor').value, blur: Number(qs('blurRange').value), alpha: Number(qs('alphaRange').value), bgBase64 };
+  const d = await fetch('/api/prefs', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) }).then(x => x.json());
+  applyPrefs(d); alert('تم حفظ الستايل');
+}
+initApp();
+</script>
+</body>
+</html>
