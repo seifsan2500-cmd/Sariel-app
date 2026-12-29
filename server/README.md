@@ -28,6 +28,10 @@ Edwin is a single-owner hosting manager. The Android app talks to this API; the 
 - Set the startup command (for example `node index.js`) and start the server.
 - Use the console to inspect logs and stop/restart the workload.
 - Open **مدير الملفات** to upload individual files, create folders/files, edit text files, download files, and delete entries.
+- Use **لوحة البوت والإضافات** to save an HTTP/HTTPS dashboard URL for a bot and open it in Edwin.
+- Upload a plugin ZIP per server to install it in that server's `plugins/` directory; enable/disable or remove it from the plugin manager. An optional `edwin-plugin.json` manifest may contain `name`, `version`, and `description`.
+- Plugin archives are stored as files only and are never executed automatically. Review third-party plugin code before using it. Android WebView is a browser, not a Chromium extension host; browser extensions are not installed into the in-app browser.
+- The Android app includes an internal HTTP/HTTPS browser. WebView stores its own site cookies locally so normal sign-in sessions can persist. Edwin does not expose raw cookies for extraction or transfer, and cannot bypass site, network, or regional blocks.
 - Open **إعدادات التشغيل** to change the runtime, startup command, environment variables, RAM limit, and CPU limit. Saving startup settings removes the old container so the next start recreates it with the new configuration.
 
 ## Security
