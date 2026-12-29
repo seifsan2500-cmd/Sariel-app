@@ -35,7 +35,7 @@
 <div class="card" style="margin-top:16px">
   <h2>لوحة البوت والإضافات</h2>
   <label>رابط Dashboard الخاص بالبوت (اختياري)</label>
-  <div class="actions"><input id="botDashboardUrl" type="url" placeholder="https://your-bot-dashboard.example" style="flex:1;min-width:220px"><button onclick="saveBotDashboard()">حفظ الرابط</button><button class="alt" onclick="openBotDashboard()">فتح اللوحة</button></div>
+  <div class="actions"><input id="botDashboardUrl" type="url" placeholder="https://your-bot-dashboard.example" style="flex:1;min-width:220px"><button onclick="saveBotDashboard()">حفظ الرابط</button><button class="alt" onclick="openBotDashboard()">فتح اللوحة</button><button class="alt" onclick="detectBotDashboard()">كشف ملف اللوحة</button></div>
   <div class="hint">أدخل رابط لوحة البوت التي يشغّلها مشروعك. يجب أن تكون متاحة عبر HTTP/HTTPS؛ لا يتم كشف منافذ الحاوية تلقائياً.</div>
   <div class="divider"></div>
   <h3>الإضافات Plugins</h3>
@@ -101,6 +101,13 @@ async function uploadZip(){const f=$('zip').files[0];if(!selected||!f)return say
 async function refreshLogs(){if(!selected)return;try{$('logs').textContent=(await api('/api/servers/'+selected+'/logs')).logs||'لا توجد سجلات';$('logs').scrollTop=$('logs').scrollHeight}catch(e){$('logs').textContent=e.message}}
 
 
+async function detectBotDashboard(){
+  if(!selected)return say('اختر خادماً أولاً');
+  try{
+    const d=await api('/api/servers/'+selected+'/dashboard/detect');
+    say(d.primary?'تم العثور على ملف محتمل للوحة: '+d.primary+(d.found.length>1?' (ويوجد '+(d.found.length-1)+' ملفات أخرى)':''):'لم يتم العثور على ملف لوحة معروف؛ أدخل رابط لوحة تعمل على HTTP/HTTPS.');
+  }catch(e){say(e.message)}
+}
 async function saveBotDashboard(){
   if(!selected)return say('اختر خادماً أولاً');
   try{
