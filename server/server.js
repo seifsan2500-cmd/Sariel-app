@@ -402,6 +402,110 @@ app.post("/api/servers/:id/files/upload", requireAuth, upload.single("file"), (r
   finally { if (req.file && fs.existsSync(req.file.path)) fs.rmSync(req.file.path, { force: true }); }
 });
 
+
+function pluginRoot(id) { return path.join(serverDir(id), "plugins"); }
+function pluginSlug(value) {
+  const slug = String(value || "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  if (!slug) throw new Error("اسم الإضافة غير صالح");
+  return slug;
+}
+function readPlugins(id) {
+  const root = pluginRoot(id);
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => {
+    const file = path.join(root, x.name, ".edwin-plugin.json");
+    try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { id: x.name, name: x.name, enabled: false, installed: true }; }
+  });
+}
+app.get("/api/servers/:id/plugins", requireAuth, (req, res) => {
+  const s = requireProject(req, res); if (!s) return;
+  res.json({ plugins: readPlugins(s.id) });
+});
+app.post("/api/servers/:id/plugins", requireAuth, upload.single("file"), async (req, res) => {
+  const s = requireProject(req, res);
+  if (!s) { if (req.file) fs.rmSync(req.file.path, { force: true }); return; }
+  if (!req.file || !String(req.file.originalname).toLowerCase().endsWith(".zip")) {
+    if (req.file) fs.rmSync(req.file.path, { force: true });
+    return res.status(400).json({ error: "ارفع إضافة بصيغة ZIP" });
+  }
+  let target;
+  try {
+    const slug = pluginSlug(path.basename(req.file.originalname, path.extname(req.file.originalname)));
+    const root = pluginRoot(s.id);
+    target = path.join(root, slug);
+    if (fs.existsSync(target)) return res.status(409).json({ error: "الإضافة مثبتة بالفعل؛ احذفها قبل إعادة التثبيت" });
+    fs.mkdirSync(root, { recursive: true });
+    const staging = path.join(root, "." + slug + "-" + crypto.randomBytes(4).toString("hex"));
+    fs.mkdirSync(staging, { recursive: true });
+    try {
+      await extract(req.file.path, {
+        dir: staging,
+        onEntry(entry) {
+          const entryPath = String(entry.fileName || "").replace(/\\\\/g, "/");
+          const resolved = path.resolve(staging, entryPath);
+          if (entryPath.startsWith("/") || entryPath.split("/").includes("..") || (resolved !== staging && !resolved.startsWith(staging + path.sep))) {
+            throw new Error("الأرشيف يحتوي على مسار غير آمن");
+          }
+        }
+      });
+      const manifestPath = path.join(staging, "edwin-plugin.json");
+      let manifest = { name: slug, version: "1.0.0", description: "", enabled: false };
+      if (fs.existsSync(manifestPath)) {
+        const supplied = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+        manifest = { name: String(supplied.name || slug).slice(0, 80), version: String(supplied.version || "1.0.0").slice(0, 32), description: String(supplied.description || "").slice(0, 300), enabled: false };
+      }
+      manifest.id = slug;
+      manifest.installedAt = new Date().toISOString();
+      fs.writeFileSync(path.join(staging, ".edwin-plugin.json"), JSON.stringify(manifest, null, 2), { mode: 0o600 });
+      fs.renameSync(staging, target);
+      res.status(201).json({ ok: true, plugin: manifest, warning: "تم تثبيت ملفات الإضافة فقط؛ لا يتم تشغيل كود الإضافة تلقائياً." });
+    } catch (error) {
+      fs.rmSync(staging, { recursive: true, force: true });
+      throw error;
+    }
+  } catch (e) { res.status(400).json({ error: "تعذر تثبيت الإضافة: " + e.message }); }
+  finally { if (req.file && fs.existsSync(req.file.path)) fs.rmSync(req.file.path, { force: true }); }
+});
+app.post("/api/servers/:id/plugins/:pluginId/toggle", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const id = pluginSlug(req.params.pluginId);
+    const file = path.join(pluginRoot(s.id), id, ".edwin-plugin.json");
+    if (!fs.existsSync(file)) return res.status(404).json({ error: "الإضافة غير موجودة" });
+    const meta = JSON.parse(fs.readFileSync(file, "utf8"));
+    meta.enabled = req.body?.enabled === true;
+    fs.writeFileSync(file, JSON.stringify(meta, null, 2), { mode: 0o600 });
+    res.json({ ok: true, plugin: meta });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.delete("/api/servers/:id/plugins/:pluginId", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const id = pluginSlug(req.params.pluginId);
+    const dir = path.join(pluginRoot(s.id), id);
+    if (!fs.existsSync(dir)) return res.status(404).json({ error: "الإضافة غير موجودة" });
+    fs.rmSync(dir, { recursive: true, force: true });
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post("/api/servers/:id/dashboard", requireAuth, (req, res) => {
+  const rows = readDb();
+  const index = rows.findIndex(x => x.id === req.params.id);
+  if (index < 0) return res.status(404).json({ error: "الخادم غير موجود" });
+  const raw = String(req.body?.url || "").trim();
+  let url = "";
+  if (raw) {
+    try {
+      const parsed = new URL(raw);
+      if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error();
+      url = parsed.toString();
+    } catch { return res.status(400).json({ error: "رابط لوحة التحكم غير صالح؛ استخدم HTTP أو HTTPS" }); }
+  }
+  rows[index] = { ...rows[index], dashboardUrl: url };
+  writeDb(rows);
+  res.json({ ok: true, dashboardUrl: url });
+});
+
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.use((err, _req, res, _next) => {
