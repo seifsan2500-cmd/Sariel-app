@@ -41,6 +41,56 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="6dp"
+        android:background="#0B1220">
+
+        <Button
+            android:id="@+id/btnBrowserBack"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:minWidth="0dp"
+            android:text="‹"
+            android:textSize="20sp" />
+
+        <EditText
+            android:id="@+id/browserAddress"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="5dp"
+            android:singleLine="true"
+            android:imeOptions="actionGo"
+            android:inputType="textUri"
+            android:hint="افتح أي موقع HTTPS"
+            android:textColor="#FFFFFF"
+            android:hintTextColor="#64748B"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:background="#1E293B" />
+
+        <Button
+            android:id="@+id/btnBrowserGo"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:minWidth="0dp"
+            android:text="فتح"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnBrowserReload"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:minWidth="0dp"
+            android:text="↻"
+            android:textSize="18sp" />
+    </LinearLayout>
+
     <WebView
         android:id="@+id/webview"
         android:layout_width="match_parent"
