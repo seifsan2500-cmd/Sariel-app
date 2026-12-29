@@ -1,22 +1,31 @@
 package com.example.edwin
 
 import android.Manifest
+import android.content.Context
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
 
-    // ضع رابط سيرفر Sariel هنا (مثال: https://sariel.example.com)
-    private val serverUrl = "https://YOUR-SARIEL-SERVER-URL/"
+    private val prefsName = "edwin_prefs"
+    private val keyServerUrl = "server_url"
 
+    private var webView: WebView? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     private val fileChooserLauncher =
@@ -27,7 +36,7 @@ class MainActivity : AppCompatActivity() {
 
     private val requestPermissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            openWebView()
+            startEntryFlow()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,11 +56,104 @@ class MainActivity : AppCompatActivity() {
         requestPermissions.launch(permissions.toTypedArray())
     }
 
-    private fun openWebView() {
-        setContentView(R.layout.activity_main)
-        val webView = findViewById<WebView>(R.id.webview)
+    private fun getSavedUrl(): String {
+        val sp = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        return sp.getString(keyServerUrl, "")?.trim().orEmpty()
+    }
 
-        webView.settings.apply {
+    private fun saveUrl(url: String) {
+        val sp = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        sp.edit().putString(keyServerUrl, url.trim()).apply()
+    }
+
+    private fun startEntryFlow() {
+        val saved = getSavedUrl()
+        if (saved.isNotEmpty()) {
+            openWebView(saved)
+        } else {
+            showUrlSetupScreen("")
+        }
+    }
+
+    private fun showUrlSetupScreen(prefill: String) {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(48, 48, 48, 48)
+            setBackgroundColor(Color.parseColor("#0B0F19"))
+        }
+
+        val title = TextView(this).apply {
+            text = "إعداد سيرفر Edwin"
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+
+        val hint = TextView(this).apply {
+            text = "ضع رابط السيرفر بعد ضبط المتغيرات وتشغيله في الاستضافة (مثال: https://your-bot.example.com)"
+            textSize = 13f
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+            setPadding(0, 16, 0, 28)
+        }
+
+        val input = EditText(this).apply {
+            setText(prefill)
+            hint = "https://..."
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#64748B"))
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            setPadding(32, 28, 32, 28)
+        }
+
+        val saveBtn = Button(this).apply {
+            text = "حفظ وتشغيل"
+            setOnClickListener {
+                var raw = input.text.toString().trim()
+                if (raw.isEmpty()) {
+                    input.error = "أدخل رابط السيرفر"
+                    return@setOnClickListener
+                }
+                if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
+                    raw = "https://$raw"
+                }
+                saveUrl(raw)
+                openWebView(raw)
+            }
+        }
+
+        val clearBtn = Button(this).apply {
+            text = "مسح الرابط المحفوظ"
+            visibility = if (prefill.isNotEmpty()) View.VISIBLE else View.GONE
+            setOnClickListener {
+                saveUrl("")
+                input.setText("")
+            }
+        }
+
+        root.addView(title)
+        root.addView(hint)
+        root.addView(input)
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 28 }
+        root.addView(saveBtn, lp)
+        root.addView(clearBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 14 })
+
+        setContentView(root)
+    }
+
+    private fun openWebView(url: String) {
+        setContentView(R.layout.activity_main)
+        val wv = findViewById<WebView>(R.id.webview)
+        webView = wv
+
+        wv.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
@@ -60,8 +162,8 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         }
 
-        webView.webViewClient = WebViewClient()
-        webView.webChromeClient = object : WebChromeClient() {
+        wv.webViewClient = WebViewClient()
+        wv.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -74,14 +176,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        webView.loadUrl(serverUrl)
+        wv.loadUrl(url)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        val webView = findViewById<WebView?>(R.id.webview)
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack()
+        val wv = webView
+        if (wv != null && wv.canGoBack()) {
+            wv.goBack()
         } else {
             super.onBackPressed()
         }
