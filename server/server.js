@@ -23,6 +23,7 @@ const MAX_SERVERS = Math.max(1, Number(process.env.EDWIN_MAX_SERVERS || 20));
 const MAX_UPLOAD_MB = Math.max(1, Number(process.env.EDWIN_MAX_UPLOAD_MB || 100));
 const MEMORY_LIMIT = process.env.EDWIN_CONTAINER_MEMORY || "512m";
 const CPU_LIMIT = String(Math.max(0.1, Number(process.env.EDWIN_CONTAINER_CPUS || 1)));
+const loginAttempts = new Map();
 const runtimes = {
   node: { image: "node:22-alpine", command: "node index.js" },
   python: { image: "python:3.12-alpine", command: "python main.py" },
@@ -129,10 +130,19 @@ app.use("/api", sameOrigin);
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "Edwin", version: "2.0.0" }));
 app.post("/api/login", (req, res) => {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const attempt = loginAttempts.get(ip) || { count: 0, until: 0 };
+  if (attempt.until > Date.now()) return res.status(429).json({ error: "محاولات كثيرة؛ انتظر 60 ثانية" });
   const supplied = String(req.body?.password || "");
   const a = Buffer.from(supplied);
   const b = Buffer.from(ADMIN_PASSWORD);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: "كلمة المرور غير صحيحة" });
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    attempt.count += 1;
+    if (attempt.count >= 5) { attempt.count = 0; attempt.until = Date.now() + 60000; }
+    loginAttempts.set(ip, attempt);
+    return res.status(401).json({ error: "كلمة المرور غير صحيحة" });
+  }
+  loginAttempts.delete(ip);
   req.session = { edwin: true };
   res.json({ ok: true });
 });
@@ -152,11 +162,35 @@ app.post("/api/servers", requireAuth, async (req, res) => {
   if (!runtimes[runtime]) return res.status(400).json({ error: "لغة التشغيل غير مدعومة" });
   if (!command || /[\u0000-\u0008]/.test(command)) return res.status(400).json({ error: "أمر التشغيل غير صالح" });
   const id = crypto.randomBytes(6).toString("hex");
-  const row = { id, name, runtime, image: runtimes[runtime].image, command, createdAt: new Date().toISOString() };
+  const row = { id, name, runtime, image: runtimes[runtime].image, command, env: {}, memory: MEMORY_LIMIT, cpus: CPU_LIMIT, createdAt: new Date().toISOString() };
   fs.mkdirSync(serverDir(id), { recursive: true });
   rows.push(row);
   writeDb(rows);
   res.status(201).json({ server: await snapshot(row) });
+});
+app.post("/api/servers/:id/startup", requireAuth, async (req, res) => {
+  const current = getServer(req.params.id);
+  if (!current) return res.status(404).json({ error: "الخادم غير موجود" });
+  const runtime = String(req.body?.runtime || current.runtime);
+  const command = String(req.body?.command || "").trim().slice(0, 500);
+  const rawEnv = req.body?.env && typeof req.body.env === "object" && !Array.isArray(req.body.env) ? req.body.env : {};
+  const entries = Object.entries(rawEnv);
+  if (!runtimes[runtime]) return res.status(400).json({ error: "لغة التشغيل غير مدعومة" });
+  if (!command || /[\\u0000-\\u0008]/.test(command)) return res.status(400).json({ error: "أمر التشغيل غير صالح" });
+  if (entries.length > 64 || entries.some(([k, v]) => !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k) || String(v).length > 4096)) {
+    return res.status(400).json({ error: "متغيرات البيئة غير صالحة أو تجاوزت الحد" });
+  }
+  const memory = String(req.body?.memory || current.memory || MEMORY_LIMIT).trim();
+  const cpus = Number(req.body?.cpus ?? current.cpus ?? CPU_LIMIT);
+  if (!/^[1-9][0-9]{0,3}(m|g)$/i.test(memory) || !Number.isFinite(cpus) || cpus < 0.1 || cpus > 8) {
+    return res.status(400).json({ error: "حدود RAM أو CPU غير صالحة" });
+  }
+  const updated = { ...current, runtime, image: runtimes[runtime].image, command, env: Object.fromEntries(entries.map(([k,v]) => [k, String(v)])), memory, cpus: String(cpus) };
+  try {
+    if (await containerExists(current.id)) await docker(["rm", "-f", containerName(current.id)]);
+    writeDb(readDb().map(s => s.id === current.id ? updated : s));
+    res.json({ ok: true, server: await snapshot(updated) });
+  } catch (e) { res.status(500).json({ error: String(e.stderr || e.message).slice(0, 1200) }); }
 });
 app.post("/api/servers/:id/start", requireAuth, async (req, res) => {
   const s = getServer(req.params.id);
@@ -167,9 +201,10 @@ app.post("/api/servers/:id/start", requireAuth, async (req, res) => {
       await docker(["pull", s.image], 600000);
       await docker([
         "run", "-d", "--name", containerName(s.id), "--restart", "unless-stopped",
-        "--label", "app.edwin.managed=true", "--memory", MEMORY_LIMIT, "--cpus", CPU_LIMIT,
+        "--label", "app.edwin.managed=true", "--memory", s.memory || MEMORY_LIMIT, "--cpus", String(s.cpus || CPU_LIMIT),
         "--pids-limit", "256", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
         "--init", "--network", "bridge",
+        ...Object.entries(s.env || {}).flatMap(([key, value]) => ["-e", key + "=" + value]),
         "-w", "/workspace", "-v", dockerServerDir(s.id) + ":/workspace:rw", s.image, "sh", "-lc", s.command
       ], 120000);
     }
