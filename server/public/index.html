@@ -112,7 +112,7 @@ async function saveBotDashboard(){
 function openBotDashboard(){
   const url=$('botDashboardUrl').value.trim();
   if(!url)return say('احفظ رابط لوحة البوت أولاً');
-  try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error();window.open(parsed.href,'_blank','noopener')}catch(e){say('رابط لوحة التحكم غير صالح')}
+  try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error();window.location.href=parsed.href}catch(e){say('رابط لوحة التحكم غير صالح')}
 }
 async function loadPlugins(){
   if(!selected)return;
