@@ -1,0 +1,17 @@
+services:
+  edwin:
+    build: ./server
+    container_name: edwin-api
+    restart: unless-stopped
+    env_file:
+      - ./server/.env
+    ports:
+      - "8080:8080"
+    volumes:
+      - edwin-data:/var/lib/edwin
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/edwin/servers:/var/lib/edwin/servers
+    environment:
+      EDWIN_DATA_DIR: /var/lib/edwin
+volumes:
+  edwin-data:
