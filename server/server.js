@@ -229,6 +229,110 @@ app.post("/api/servers/:id/upload", requireAuth, upload.single("file"), async (r
   finally { fs.rmSync(req.file.path, { force: true }); }
 });
 
+
+function projectPath(id, relativePath = "") {
+  const root = path.resolve(serverDir(id));
+  const rel = String(relativePath || "").replace(/\\/g, "/").replace(/^\/+/, "");
+  if (rel.includes("\0")) throw new Error("مسار غير صالح");
+  const target = path.resolve(root, rel);
+  if (target !== root && !target.startsWith(root + path.sep)) throw new Error("المسار خارج مجلد الخادم");
+  let current = root;
+  const parts = rel.split("/").filter(Boolean);
+  for (const part of parts) {
+    current = path.join(current, part);
+    try {
+      if (fs.lstatSync(current).isSymbolicLink()) throw new Error("الروابط الرمزية غير مسموحة في مدير الملفات");
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+    }
+  }
+  return target;
+}
+function requireProject(req, res) {
+  const s = getServer(req.params.id);
+  if (!s) { res.status(404).json({ error: "الخادم غير موجود" }); return null; }
+  return s;
+}
+app.get("/api/servers/:id/files", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const dir = projectPath(s.id, req.query.path || "");
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return res.status(404).json({ error: "المجلد غير موجود" });
+    const items = fs.readdirSync(dir, { withFileTypes: true }).map(entry => {
+      const full = projectPath(s.id, path.posix.join(String(req.query.path || "").replace(/\\/g, "/"), entry.name));
+      const stat = fs.statSync(full);
+      return { name: entry.name, path: path.posix.join(String(req.query.path || "").replace(/\\/g, "/"), entry.name), isDir: entry.isDirectory(), size: stat.size };
+    }).sort((a,b) => Number(b.isDir)-Number(a.isDir) || a.name.localeCompare(b.name));
+    res.json({ path: String(req.query.path || ""), items });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.get("/api/servers/:id/files/read", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const file = projectPath(s.id, req.query.path || "");
+    const stat = fs.statSync(file);
+    if (!stat.isFile()) return res.status(400).json({ error: "المسار ليس ملفاً" });
+    if (stat.size > 1024 * 1024) return res.status(413).json({ error: "الملف أكبر من 1MB؛ لا يمكن فتحه في المحرر" });
+    res.json({ path: String(req.query.path || ""), content: fs.readFileSync(file, "utf8") });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post("/api/servers/:id/files/write", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const relative = String(req.body?.path || "");
+    if (!relative || relative.endsWith("/")) return res.status(400).json({ error: "حدد مسار الملف" });
+    const file = projectPath(s.id, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    projectPath(s.id, path.relative(serverDir(s.id), path.dirname(file)));
+    const content = String(req.body?.content ?? "");
+    if (Buffer.byteLength(content, "utf8") > 1024 * 1024) return res.status(413).json({ error: "الحد الأقصى للملف النصي 1MB" });
+    fs.writeFileSync(file, content, { mode: 0o600 });
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post("/api/servers/:id/files/create", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const relative = String(req.body?.path || "");
+    if (!relative) return res.status(400).json({ error: "اكتب اسم الملف أو المجلد" });
+    const target = projectPath(s.id, relative);
+    if (fs.existsSync(target)) return res.status(409).json({ error: "المسار موجود بالفعل" });
+    if (req.body?.type === "directory") fs.mkdirSync(target, { recursive: true });
+    else {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, "", { flag: "wx", mode: 0o600 });
+    }
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post("/api/servers/:id/files/delete", requireAuth, (req, res) => {
+  try {
+    const s = requireProject(req, res); if (!s) return;
+    const relative = String(req.body?.path || "");
+    if (!relative) return res.status(400).json({ error: "لا يمكن حذف مجلد المشروع الرئيسي" });
+    const target = projectPath(s.id, relative);
+    if (!fs.existsSync(target)) return res.status(404).json({ error: "المسار غير موجود" });
+    fs.rmSync(target, { recursive: true, force: true });
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post("/api/servers/:id/files/upload", requireAuth, upload.single("file"), (req, res) => {
+  try {
+    const s = requireProject(req, res);
+    if (!s) { if (req.file) fs.rmSync(req.file.path, { force: true }); return; }
+    if (!req.file) return res.status(400).json({ error: "اختر ملفاً" });
+    const folder = projectPath(s.id, req.body?.path || "");
+    fs.mkdirSync(folder, { recursive: true });
+    const name = path.basename(req.file.originalname).replace(/[\\x00-\\x1f]/g, "_");
+    if (!name || name === "." || name === "..") return res.status(400).json({ error: "اسم الملف غير صالح" });
+    const target = projectPath(s.id, path.posix.join(String(req.body?.path || ""), name));
+    if (fs.existsSync(target)) return res.status(409).json({ error: "يوجد ملف بالاسم نفسه" });
+    fs.renameSync(req.file.path, target);
+    res.json({ ok: true, name });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+  finally { if (req.file && fs.existsSync(req.file.path)) fs.rmSync(req.file.path, { force: true }); }
+});
+
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 app.use((err, _req, res, _next) => {
